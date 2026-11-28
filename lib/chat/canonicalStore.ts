@@ -832,6 +832,17 @@ async function outingFood(
       (p: any) =>
         optionServices(p).includes("coffee") && optionFits(p, window, plan),
     );
+  // A confirmed menu goes first, but must not hide places that stay open.
+  if (!chocolateUnknown && plan.needs.every((n: string) => ["coffee", "hot_chocolate"].includes(n)) && plan.needs.includes("hot_chocolate"))
+    suitable = [
+      ...suitable,
+      ...pool.filter(
+        (p: any) =>
+          !suitable.includes(p) &&
+          optionServices(p).includes("coffee") &&
+          optionFits(p, window, plan),
+      ),
+    ];
   const needsSeating =
     /sit(?:ting)? down|seating/i.test(s.question) || previous.seating;
   if (needsSeating) suitable = suitable.filter((p: any) => p.dineIn === true);

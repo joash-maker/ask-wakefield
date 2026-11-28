@@ -78,4 +78,14 @@ const late=await ask('Anything in the evening?',bands);
 // "Anything" drops the music filter, so the market is listed in its own right.
 assert.match(late.reply,/Tileyard North Christmas Market[\s\S]*12:00–22:00/);assert.doesNotMatch(late.reply,/music events/);
 console.log('--- bands\n'+late.reply);
+// A hand-checked venue leads, with its date and limits, without hiding later options.
+globalThis.fetch=async u=>{
+ if(String(u)===url)return new Response(html);
+ if(String(u).includes('places.googleapis.com'))return new Response(JSON.stringify({places:[cafe('2','Evening Cafe',21),{...cafe('3','CoffeeWrite',17),formattedAddress:'4 Marygate, Wakefield WF1 1NX'}]}));
+ return new Response('Not found',{status:404});
+};
+const listed=await ask('Where could we get a hot chocolate?',await ask("I'm heading to Tileyard North Christmas Market today"));
+console.log('--- checked venue\n'+listed.reply);
+assert.match(listed.reply,/CoffeeWrite[\s\S]*own menu[\s\S]*checked online on 28 November 2026[\s\S]*Evening Cafe/);
+assert.match(listed.reply,/haven’t confirmed hot chocolate at the other places/);assert.doesNotMatch(listed.reply,/^I’ve confirmed drink service, but not/);
 console.log('Live replay checks passed.');

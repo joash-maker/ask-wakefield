@@ -472,6 +472,14 @@ export function renderResponse(payload: VerifiedPayload) {
       reply =
         "I’ve confirmed drink service, but not hot chocolate on their current menus.\n\n" +
         reply;
+    const chosen = records.filter((r) => r.fields.disposition !== "closed-note");
+    if (
+      !ctx.chocolateUnknown &&
+      plan.needs.includes("hot_chocolate") &&
+      chosen.some((r) => r.fields.menuBasis) &&
+      chosen.some((r) => !r.fields.hotChocolate && !r.fields.hotChocolateMenu)
+    )
+      reply += "\n\nI haven’t confirmed hot chocolate at the other places listed.";
     if (/sit(?:ting)? down|seating/i.test(state.question) && records.length)
       reply +=
         " These branches list dine-in service. I haven’t checked whether a table is free.";

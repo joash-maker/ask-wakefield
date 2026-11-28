@@ -281,6 +281,7 @@ export async function callProvider(
           ? {
               model:
                 env.CLAUDE_COMPOSER_MODEL ||
+                env.CLAUDE_FAST_MODEL ||
                 env.CLAUDE_MODEL ||
                 "claude-haiku-4-5-20251001",
               max_tokens: 1500,
@@ -340,11 +341,19 @@ export async function composeResponse<
     .join("\n");
   const prompt = `The visitor's questions, oldest first:\n${history}\n\nVERIFIED DRAFT:\n${draft}\n\nKEEP EXACTLY:\n${caveats(draft).join("\n") || "(none)"}`;
   const titles = retrieval.records.map((r) => r.title);
-  const timeout = Math.min(
-    Math.max(Number(env.AI_COMPOSER_TIMEOUT_MS) || 9000, 1000),
-    20000,
-  );
-  for (const provider of providerOrder(env)) {
+  // One budget for the whole step, so wording never doubles the wait.
+  const deadline =
+    Date.now() +
+    Math.min(
+      Math.max(Number(env.AI_COMPOSER_TIMEOUT_MS) || 7000, 1000),
+      20000,
+    );
+  const order = providerOrder(env);
+  for (const [index, provider] of order.entries()) {
+    const left = deadline - Date.now();
+    if (left < 1000) break;
+    // Hold some time back for the second provider in case the first fails.
+    const timeout = index < order.length - 1 ? Math.ceil(left * 0.65) : left;
     try {
       const reply = await callProvider(provider, prompt, env, timeout);
       const rejected = checkComposition(reply, draft, titles, state.question);
@@ -354,7 +363,8 @@ export async function composeResponse<
         console.info(
           `Composer ${provider} rejected: ${rejected.startsWith("new-claim:") ? rejected : rejected.split(":")[0]}`,
         );
-        continue;
+        // A second rewrite costs seconds. The verified draft is ready now.
+        break;
       }
       console.info(`Composer ${provider} used`);
       return {

@@ -49,10 +49,13 @@ const run=async(handlers,state={restrictions:[]},r=retrieval)=>{
 };
 let a=await run({anthropic:()=>anthropic(good),openai:()=>{throw Error('unused');}});
 assert.equal(a.composedBy,'anthropic');assert.equal(a.reply,good);assert.deepEqual(a.calls,['anthropic']);
-for(const fail of [()=>new Response('',{status:529}),()=>{throw new DOMException('slow','TimeoutError');},()=>anthropic(good+' It is free.'),()=>new Response(JSON.stringify({stop_reason:'max_tokens',content:[]}))]){
+for(const fail of [()=>new Response('',{status:529}),()=>{throw new DOMException('slow','TimeoutError');},()=>new Response(JSON.stringify({stop_reason:'max_tokens',content:[]}))]){
  a=await run({anthropic:fail,openai:()=>openai(good)});
  assert.equal(a.composedBy,'openai');assert.equal(a.reply,good);
 }
+// A rejected rewrite goes straight to the verified draft, with no second wait.
+a=await run({anthropic:()=>anthropic(good+' It is free.'),openai:()=>openai(good)});
+assert.equal(a.composedBy,'rules');assert.deepEqual(a.calls,['anthropic']);
 a=await run({anthropic:()=>new Response('',{status:500}),openai:()=>openai('Open until midnight!')});
 assert.equal(a.composedBy,'rules');assert.equal(a.reply,draft,'A useful verified answer is never replaced by an error');
 for(const [state,r] of [[{restrictions:['allergy']},retrieval],[{restrictions:[]},{...retrieval,mode:'guidance'}],[{restrictions:[]},{...retrieval,candidateIds:[]}],[{restrictions:[]},{...retrieval,context:{closed:true}}]]){

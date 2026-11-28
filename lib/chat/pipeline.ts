@@ -33,6 +33,8 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     composedBy: answer.provider,
     state: prev,
   });
+  // Timings only, so slow steps can be found without logging visitor text.
+  const started = Date.now();
   const open = await openAnswer(messages, prev);
   if (open) return general(open);
   const delta = await extractIntentAndDelta(question, prev, messages);
@@ -47,11 +49,15 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     const lost = await openAnswer(messages, state, { lost: true });
     if (lost) return general(lost);
   }
+  const looked = Date.now();
   const response = await composeResponse(
     verifyAndRenderResponse(retrieval, state),
     retrieval,
     state,
     messages,
+  );
+  console.info(
+    `AW timing lookup=${looked - started}ms wording=${Date.now() - looked}ms mode=${retrieval.mode}`,
   );
   const visibleIds = retrieval.candidateIds.filter(
     (id) => !retrieval.context?.suggestionIds?.includes(id),

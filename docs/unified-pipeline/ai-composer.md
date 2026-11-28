@@ -26,3 +26,7 @@ Visitors can word things however they like, but the assistant stays local. Help 
 | `AI_OPEN_CHAT_ENABLED` | on for previews, off elsewhere | `true` enables it, `false` disables it |
 
 It uses the same providers as the composer and adds one model call to most messages. The checks reject links and known local place names, but they cannot prove a general answer is correct. If no provider answers, the normal pipeline replies.
+
+## Speed
+
+Obvious local follow-ups skip the routing call. A rejected rewrite goes straight to the verified draft. Wording has one 7 second budget (`AI_COMPOSER_TIMEOUT_MS`) and routing 5 seconds. Both use `CLAUDE_FAST_MODEL` when set. Announcement research gets 4 seconds (`AW_ANNOUNCEMENT_BUDGET_MS`) and the hot chocolate menu check 7 seconds (`AW_MENU_BUDGET_MS`), so a slow search can miss a late opening or a menu confirmation. `AW timing` log lines show where time goes.

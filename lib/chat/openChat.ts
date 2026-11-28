@@ -49,6 +49,26 @@ export function checkOpenReply(reply: string): string | null {
   return null;
 }
 
+// Wording that can only be a local lookup goes straight to the checked
+// pipeline, with no routing call.
+const DAY =
+  "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow|(?:this|next|the) (?:weekend|week))";
+const OBVIOUS = new RegExp(
+  [
+    "\\bwhat(?:[’']s| is) (?:on|happening)\\b",
+    "\\bparking\\b",
+    `^(?:(?:and|so) )?(?:(?:what|how) about )?(?:on )?${DAY}[?!. ]*$`,
+    "^(?:(?:and|so) )?where else\\b",
+    "^(?:any )?(?:live (?:music|bands?)|gigs?)[?!. ]*$",
+    `^anything (?:free|else|(?:on )?(?:in the (?:morning|afternoon|evening)|${DAY}))[?!. ]*$`,
+    "\\b(?:coffee shops?|caf[eé]s?)\\b.*\\bopen\\b",
+    "\\bwhere\\b.*\\bhot chocolate\\b",
+  ].join("|"),
+  "i",
+);
+export const obviouslyLocal = (question: string) =>
+  OBVIOUS.test(question.trim());
+
 export async function openAnswer(
   messages: any[],
   state: any,
@@ -61,7 +81,7 @@ export async function openAnswer(
   if (
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
-    (!lost && /\bwhat(?:[’']s| is) (?:on|happening)\b|\bparking\b/i.test(question))
+    (!lost && obviouslyLocal(question))
   )
     return null;
   const prompt =
@@ -75,13 +95,17 @@ export async function openAnswer(
           String(m.content).slice(0, 700),
       )
       .join("\n");
-  for (const provider of providerOrder(env)) {
+  const deadline = Date.now() + 5000;
+  const order = providerOrder(env);
+  for (const [index, provider] of order.entries()) {
+    const left = deadline - Date.now();
+    if (left < 1000) break;
     try {
       const reply = await callProvider(
         provider,
         prompt,
         env,
-        8000,
+        index < order.length - 1 ? Math.ceil(left * 0.65) : left,
         OPEN_PROMPT,
       );
       if (/^\W*LOCAL\W*$/i.test(reply)) return null;
@@ -93,6 +117,8 @@ export async function openAnswer(
       const rejected = checkOpenReply(reply);
       if (rejected) {
         console.info(`Open chat ${provider} rejected: ${rejected}`);
+        // Naming a local place means this was a local question after all.
+        if (rejected === "local-place") return null;
         continue;
       }
       console.info(`Open chat ${provider} used`);

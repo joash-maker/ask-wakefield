@@ -251,11 +251,12 @@ export function checkComposition(
   return null;
 }
 
-async function callProvider(
+export async function callProvider(
   provider: Provider,
   prompt: string,
   env: Env,
   timeoutMs: number,
+  system: string = SYSTEM_PROMPT,
 ): Promise<string> {
   const anthropic = provider === "anthropic";
   const response = await fetch(
@@ -283,12 +284,12 @@ async function callProvider(
                 env.CLAUDE_MODEL ||
                 "claude-haiku-4-5-20251001",
               max_tokens: 1500,
-              system: SYSTEM_PROMPT,
+              system,
               messages: [{ role: "user", content: prompt }],
             }
           : {
               model: openAiModel(env),
-              instructions: SYSTEM_PROMPT,
+              instructions: system,
               input: prompt,
               max_output_tokens: 4000,
               store: false,

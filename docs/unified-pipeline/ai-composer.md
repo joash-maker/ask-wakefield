@@ -16,3 +16,13 @@ The response field `composedBy` shows `anthropic`, `openai` or `rules`.
 Not composed: dietary, allergy and access answers, "too late" closing notices, guidance, clarifications and empty results.
 
 Limit: the checks compare wording against the draft. They cannot prove that a rewrite keeps every meaning (for example a reversed "not"). Review live preview answers before enabling production.
+
+## Open chat
+
+Questions that are not local lookups get a general AI answer, labelled as unchecked. Local facts still come only from the verified pipeline.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `AI_OPEN_CHAT_ENABLED` | on for previews, off elsewhere | `true` enables it, `false` disables it |
+
+It uses the same providers as the composer and adds one model call to most messages. The checks reject links and known local place names, but they cannot prove a general answer is correct. If no provider answers, the normal pipeline replies.

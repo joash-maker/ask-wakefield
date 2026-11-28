@@ -7,6 +7,7 @@ import {
 import { queryAndFilterCanonicalRecords } from "./canonicalStore.ts";
 import { verifyAndRenderResponse } from "./verifier.ts";
 import { composeResponse } from "./composer.ts";
+import { openAnswer } from "./openChat.ts";
 export async function runChatPipeline(messages: any[], previous: any = null) {
   const question =
     messages.filter((m) => m.role === "user").at(-1)?.content || "";
@@ -21,6 +22,19 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
       prev = mergeConversationState(prev, d);
     }
   }
+  // An unrelated question leaves the local context exactly as it was.
+  const general = (answer: { reply: string; provider: string }) => ({
+    reply: answer.reply,
+    sources: [],
+    followups: [],
+    live: false,
+    verification: "open-chat-v1",
+    pipelineVersion: "unified-v1",
+    composedBy: answer.provider,
+    state: prev,
+  });
+  const open = await openAnswer(messages, prev);
+  if (open) return general(open);
   const delta = await extractIntentAndDelta(question, prev, messages);
   const state = mergeConversationState(prev, delta);
   const retrieval = await queryAndFilterCanonicalRecords(
@@ -28,6 +42,11 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     delta,
     messages,
   );
+  // Wording the lookup cannot place still deserves a natural reply.
+  if (retrieval.mode === "clarify") {
+    const lost = await openAnswer(messages, state, { lost: true });
+    if (lost) return general(lost);
+  }
   const response = await composeResponse(
     verifyAndRenderResponse(retrieval, state),
     retrieval,

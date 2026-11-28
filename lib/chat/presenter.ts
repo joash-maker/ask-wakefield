@@ -137,13 +137,18 @@ export function renderResponse(payload: VerifiedPayload) {
       : "What day would you like to go?";
     if (!records.length && (state.weekday || ctx.nextMatch))
       reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
-    if (state.area === "Wakefield city centre")
+    if (state.area === "Wakefield city centre") {
+      const day = state.weekday ? dateLabel(dayInRange(state)) : null;
+      // One heading: fold the city into the date line when the list has one.
       reply =
-        (state.weekday
-          ? "For Wakefield city on " + dateLabel(dayInRange(state)) + ":"
-          : "Here’s what I found in Wakefield city centre.") +
-        "\n\n" +
-        reply;
+        day && reply.startsWith("For " + day + ":")
+          ? "For Wakefield city on " + reply.slice(4)
+          : (day
+              ? "For Wakefield city on " + day + ":"
+              : "Here’s what I found in Wakefield city centre.") +
+            "\n\n" +
+            reply;
+    }
     if (state.freeOnly) reply = "Confirmed free entries only.\n\n" + reply;
     if (/what time|when.*start/i.test(state.question))
       reply = records

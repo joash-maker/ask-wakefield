@@ -48,4 +48,7 @@ for(const q of ["What's happening in the heart of Wakefield?","It's not giving m
 }
 const district=await ask('What about across the whole district?',await ask("What's on in the centre of Wakefield?",week));
 assert.match(district.reply,/Estate Ghost Walk/);
+const citySaturday=await ask('What about Saturday?',await ask("What's on in the centre of Wakefield?",week));
+assert.match(citySaturday.reply,/^For Wakefield city on Saturday 28 November 2026:/);
+assert.doesNotMatch(citySaturday.reply,/\nFor Saturday 28 November 2026:/);
 console.log('Catalogue seasonal checks passed.');

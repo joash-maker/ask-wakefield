@@ -68,7 +68,9 @@ const week=await ask("What's on this week in Wakefield?");
 assert.equal(week.verification,'weekly-catalogue-v1');
 assert.match(week.reply,/Castleford Craft/);assert.doesNotMatch(week.reply,/Next Week City Walk/);
 const city=await ask("What's happening in Wakefield City?",week);
-assert.equal(city.verification,'weekly-followup-v1');
+// A city question searches the same week again, so the capped district
+// shortlist cannot hide city events.
+assert.equal(city.verification,'weekly-catalogue-v1');
 assert.match(city.reply,/Wakefield city.*Monday 9 November 2026 to Sunday 15 November 2026/s);
 assert.match(city.reply,/Museum Art Session/);assert.doesNotMatch(city.reply,/Castleford Craft|Next Week City Walk|18 November/);
 assert.equal(city.state.constraints.eventWeek.start,'2026-11-09');

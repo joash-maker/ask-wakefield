@@ -138,15 +138,7 @@ export function renderResponse(payload: VerifiedPayload) {
     if (!records.length && (state.weekday || ctx.nextMatch))
       reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
     if (state.area === "Wakefield city centre")
-      reply =
-        "For Wakefield city" +
-        (state.weekday ? " on " + dateLabel(dayInRange(state)) : "") +
-        ", keeping " +
-        dateLabel(state.dateRange!.start) +
-        " to " +
-        dateLabel(state.dateRange!.end) +
-        ":\n\n" +
-        reply;
+      reply = "Here’s what I found in Wakefield city centre.\n\n" + reply;
     if (state.freeOnly) reply = "Confirmed free entries only.\n\n" + reply;
     if (/what time|when.*start/i.test(state.question))
       reply = records

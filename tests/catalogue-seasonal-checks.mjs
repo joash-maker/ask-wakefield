@@ -7,7 +7,11 @@ const url='https://experiencewakefield.co.uk/event/tileyard-north-christmas-mark
 // As collected from the district listing: a bare run with no session dates,
 // competing with longer runs that finish sooner.
 const run=(title,venue,endDate,sourceUrl)=>({...event,id:title,title,venue,sourceUrl,startDate:'2026-11-01',endDate});
+const dated=(title,venue,sourceUrl,startTime,endTime)=>({...event,id:title,title,venue,sourceUrl,startTime,endTime});
 const collected=[event,
+ dated('Cathedral Craft Fair','Wakefield Cathedral','https://www.wakefieldcathedral.org.uk/whats-happening/events/','10:00','15:00'),
+ dated('Exchange Comedy Night','WX Wakefield Exchange','https://wxwakefield.co.uk/Whats-On/Details?event=comedy','18:30','22:00'),
+ dated('Estate Ghost Walk','Nostell','https://www.nationaltrust.org.uk/visit/yorkshire/nostell/events/ghost','17:30','19:30'),
  {...run('Tileyard North Christmas Market','Tileyard North','2026-12-20',url),startDate:'2026-11-26'},
  run('Gallery Exhibition','The Hepworth Wakefield','2026-12-01','https://hepworthwakefield.org/whats-on/gallery/'),
  run('Castle Trail','Sandal Castle','2026-12-02','https://museumsandcastles.wakefield.gov.uk/whats-on/trail/'),
@@ -33,4 +37,15 @@ assert.match(bands.reply,/Tileyard North Christmas Market[^\n]*advertises live m
 assert.equal(week.reply.match(/Tileyard North Christmas Market\n/g)?.length,1);
 const evening=await ask('Anything in the evening?',bands);
 assert.match(evening.reply,/Tileyard North Christmas Market/);assert.doesNotMatch(evening.reply,/music events/);
+// Asking for the heart of the city searches again and leaves out the district.
+const afterBands=await ask('Anything in the evening?',bands);
+for(const q of ["What's happening in the heart of Wakefield?","It's not giving me what's in the heart of Wakefield that's happening?","What's on in the centre of Wakefield?","Anything on in town?"]){
+ for(const prior of [bands,afterBands,week,undefined]){
+  const central=await ask(q,prior);
+  for(const title of [/Cathedral Craft Fair/,/Exchange Comedy Night/,/Tileyard North Christmas Market/])assert.match(central.reply,title,q+'\n'+central.reply);
+  assert.doesNotMatch(central.reply,/Estate Ghost Walk|music events|What day/,q);
+ }
+}
+const district=await ask('What about across the whole district?',await ask("What's on in the centre of Wakefield?",week));
+assert.match(district.reply,/Estate Ghost Walk/);
 console.log('Catalogue seasonal checks passed.');

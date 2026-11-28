@@ -326,7 +326,7 @@ export async function extractIntentAndDelta(
   )?.[1];
   if (area) delta.area = area[0].toUpperCase() + area.slice(1);
   else if (
-    /wakefield city|city centre|town centre|northgate|wood street|burton street|trinity walk/i.test(
+    /wakefield city|(?:city|town) cent(?:re|er)|\b(?:heart|centre|center|middle) of (?:the )?(?:city|town|wakefield)\b(?! district)|\bcentral wakefield\b|\bin(?:to)? town\b|northgate|wood street|burton street|trinity walk/i.test(
       q,
     )
   )
@@ -376,6 +376,41 @@ export async function extractIntentAndDelta(
     delta.selectedName = previous.selectedName || undefined;
   }
   if (namedEvent && /what time|when.*(?:start|begin|finish|close)|hours/i.test(q)) delta.operation = "hours";
+  // "What's happening in the heart of Wakefield?" is a fresh, broad look at the
+  // city. Search again rather than filtering an earlier shortlist, keep any
+  // chosen day, and drop a music or time filter the visitor did not repeat.
+  const broad =
+    /what(?:[’']s| is) (?:on|happening)|anything (?:on|happening|going on)|\bhappening\b|\bgoing on\b|things to do|\bevents?\b/i.test(
+      q,
+    );
+  if (
+    delta.area === "Wakefield city centre" &&
+    broad &&
+    !namedMarket &&
+    !namedEvent &&
+    !needs.length &&
+    !asksParking &&
+    !isGuide &&
+    !isActivity
+  ) {
+    delta.topic = "events";
+    delta.newTopic = false;
+    delta.operation = "discover";
+    delete delta.selectedId;
+    delete delta.selectedName;
+    if (!music) delta.anyCategory = true;
+    if (!/\b(?:morning|afternoon|evening|tonight|night|after work)\b/i.test(q))
+      delta.timeWindow = null;
+    if (!range && !weekday && !previous.dateRange)
+      delta.dateRange = eventWeekWindow("this week");
+  }
+  // Widening from the city to the district needs a fresh search too.
+  if (
+    delta.area === null &&
+    previous.area === "Wakefield city centre" &&
+    delta.topic === "events"
+  )
+    delta.operation = "discover";
   // Structured interpretation belongs to this stage. A planner may supply
   // intent fields, never record facts, prose or URLs.
   const station =

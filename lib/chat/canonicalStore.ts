@@ -527,6 +527,10 @@ async function events(
       ];
     }
   }
+  // Narrow to the city before the shortlist is capped, so district events
+  // cannot crowd city ones out of it.
+  if (s.area === "Wakefield city centre")
+    raw = raw.filter(eventInWakefieldCity);
   raw = (reconcileWeekCards as any)(raw, window);
   raw = selectWeekCards(raw, window);
   raw = await readers.verifyWeeklySessionCards(raw, window);

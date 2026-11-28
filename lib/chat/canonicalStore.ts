@@ -41,6 +41,7 @@ import {
 } from "../outing-companion.js";
 import {
   checkMenus,
+  preferCoffeeShops,
   optionFits,
   optionServices,
   compactFoodOption,
@@ -840,7 +841,10 @@ async function outingFood(
         (chocolateUnknown && optionServices(p).includes("coffee"))) &&
       !optionFits(p, window, plan),
   );
-  const shown = suitable.slice(0, plan.maxOptions || 3),
+  const shown = preferCoffeeShops(suitable, plan.needs).slice(
+      0,
+      plan.maxOptions || 3,
+    ),
     cited = shown.length
       ? shown
       : named.length || plan.referencePrevious

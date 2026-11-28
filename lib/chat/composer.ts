@@ -16,7 +16,7 @@ Lead with the answer to what was asked and answer every part of it. Where the dr
 Rules:
 - The draft is your only source of facts. Never add a place, event, time, date, price, address, distance, opening status, suitability or quality claim.
 - Keep each time and price with the same place or event as in the draft.
-- Copy markdown links exactly.
+- Copy markdown links exactly, and keep every one. Never leave out a listed place or event.
 - Copy every sentence listed under KEEP EXACTLY word for word.
 - Reuse the draft's own words for facts. Do not introduce words such as open, near, walk, free, family or music, or any day or place, unless the draft uses them.
 - Keep it concise. Ask at most one follow-up question, and only if it helps.
@@ -195,6 +195,12 @@ export function checkComposition(
     if (!draftLinks.some((d) => d.url === link.url && d.label === link.label))
       return "changed-link";
   if (/<\/?[a-z][^>]*>/i.test(output)) return "markup";
+  // Leaving out a linked event or place is as misleading as inventing one.
+  const keptUrls = new Set(links(output).map((l) => l.url));
+  if (
+    draftLinks.some((d) => !keptUrls.has(d.url) && !output.includes(d.url))
+  )
+    return "dropped-item";
   const o = prose(output),
     d = prose(draft);
   for (const kept of caveats(draft))

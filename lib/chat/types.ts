@@ -49,6 +49,7 @@ export interface TurnDelta {
   selectedId?: string;
   selectedName?: string;
   resetFilters?: boolean;
+  anyCategory?: boolean;
   newTopic?: boolean;
   reference?: boolean;
   party?: unknown;

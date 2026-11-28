@@ -4,13 +4,21 @@ process.env.ANTHROPIC_API_KEY='test';process.env.GOOGLE_PLACES_ENABLED='false';p
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});process.env.GOOGLE_SERVICE_ACCOUNT_JSON=JSON.stringify({client_email:'test@example.invalid',private_key:privateKey.export({type:'pkcs8',format:'pem'})});
 const event={id:'source-event',sourceId:'museums',title:'Museum Craft Morning',venue:'Wakefield Museum',sourceUrl:'https://museumsandcastles.wakefield.gov.uk/whats-on/craft/',startDate:'2026-11-28',endDate:'2026-11-28',checkedAt:'2026-11-28T05:00:00Z',contentHash:'facts',issues:[],status:'scheduled',priceStatus:'unknown',categories:['arts'],minAge:null,maxAge:null};
 const url='https://experiencewakefield.co.uk/event/tileyard-north-christmas-market/';
+// As collected from the district listing: a bare run with no session dates,
+// competing with longer runs that finish sooner.
+const run=(title,venue,endDate,sourceUrl)=>({...event,id:title,title,venue,sourceUrl,startDate:'2026-11-01',endDate});
+const collected=[event,
+ {...run('Tileyard North Christmas Market','Tileyard North','2026-12-20',url),startDate:'2026-11-26'},
+ run('Gallery Exhibition','The Hepworth Wakefield','2026-12-01','https://hepworthwakefield.org/whats-on/gallery/'),
+ run('Castle Trail','Sandal Castle','2026-12-02','https://museumsandcastles.wakefield.gov.uk/whats-on/trail/'),
+ run('Mining Display','National Coal Mining Museum','2026-12-03','https://www.ncm.org.uk/whats-on/display/')];
 const html=fs.readFileSync(new URL('./fixtures/tileyard-christmas-2026.html',import.meta.url),'utf8');
 globalThis.fetch=async u=>{
  const s=String(u);
  if(s==='https://oauth2.googleapis.com/token')return Response.json({access_token:'test-only'});
  if(s.startsWith('https://sheets.googleapis.com/')){
   if(s.includes('?fields='))return Response.json({sheets:['AW_CollectedEvents','AW_CollectorRuns','AW_EventReviews'].map(title=>({properties:{title,gridProperties:{rowCount:1000}}}))});
-  if(decodeURIComponent(s).includes('AW_CollectedEvents'))return Response.json({values:[['run','museums',JSON.stringify(event)]]});
+  if(decodeURIComponent(s).includes('AW_CollectedEvents'))return Response.json({values:collected.map(e=>['run','museums',JSON.stringify(e)])});
   if(decodeURIComponent(s).includes('AW_CollectorRuns'))return Response.json({values:[['run','museums',event.checkedAt,event.checkedAt,'complete','{}']]});
   return Response.json({values:[]});
  }
@@ -22,4 +30,7 @@ const week=await ask("What's on this week in Wakefield?");
 assert.equal(week.verification,'weekly-catalogue-v1');assert.match(week.reply,/Museum Craft Morning/);assert.match(week.reply,/Tileyard North Christmas Market/);
 const bands=await ask('Live bands?',await ask('What about Saturday?',week));
 assert.match(bands.reply,/Tileyard North Christmas Market[^\n]*advertises live music/);
+assert.equal(week.reply.match(/Tileyard North Christmas Market\n/g)?.length,1);
+const evening=await ask('Anything in the evening?',bands);
+assert.match(evening.reply,/Tileyard North Christmas Market/);assert.doesNotMatch(evening.reply,/music events/);
 console.log('Catalogue seasonal checks passed.');

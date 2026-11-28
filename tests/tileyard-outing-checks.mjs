@@ -75,6 +75,7 @@ assert.match(saturday.reply,/Tileyard North Christmas Market/);
 const bands=await ask('Live bands?',saturday);
 assert.match(bands.reply,/Tileyard North Christmas Market[^\n]*advertises live music/);
 const late=await ask('Anything in the evening?',bands);
-assert.match(late.reply,/advertises live music/);
+// "Anything" drops the music filter, so the market is listed in its own right.
+assert.match(late.reply,/Tileyard North Christmas Market[\s\S]*12:00–22:00/);assert.doesNotMatch(late.reply,/music events/);
 console.log('--- bands\n'+late.reply);
 console.log('Live replay checks passed.');

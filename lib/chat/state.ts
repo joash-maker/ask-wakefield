@@ -150,6 +150,7 @@ export function mergeConversationState(
   }
   s.constraints.time = s.placeTime;
   if (delta.timeWindow !== undefined) s.timeWindow = delta.timeWindow;
+  if (delta.anyCategory) s.includeCategories = [];
   if (delta.includeCategories)
     s.includeCategories = unique([
       ...s.includeCategories,

@@ -25,6 +25,7 @@ bad(good.replace('https://example.org/cafe','https://example.org/market'),/chang
 bad(good.replace('I haven’t checked live spaces or evening closing times.',''),/dropped-caveat/);
 bad(good.replace('until 3pm','until 10pm'),/moved-time/);
 bad('',/empty/);
+bad(good.replace('[Corner Cafe](https://example.org/cafe) lists coffee until 3pm.','Coffee is listed until 3pm.'),/dropped-item/);
 
 // Provider selection and fail-safe behaviour.
 assert.equal(composerEnabled({}),false);

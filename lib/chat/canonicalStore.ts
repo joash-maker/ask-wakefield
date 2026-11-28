@@ -463,16 +463,21 @@ async function events(
     const catalogue = await loadCatalogueWeek(window);
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
-      // catalogue answer would otherwise leave out the Christmas markets.
-      // Only during the reviewed 2026 season, and only for what is missing.
-      const known = new Set(catalogue.map((c: any) => normal(c.title)));
+      // catalogue answer would otherwise leave out the Christmas markets. A
+      // listing collected without its session dates counts as missing too,
+      // because it cannot be placed on a day. Reviewed 2026 season only.
       const seasonal = window.from <= "2026-12-20" && window.end >= "2026-11-26";
-      const missing = (title: string) => seasonal && !known.has(normal(title));
+      const wanted = (title: string) =>
+        seasonal &&
+        !catalogue.some(
+          (c: any) =>
+            normal(c.title) === normal(title) && c.occurrenceDates?.length,
+        );
       const [council, tileyard] = await Promise.all([
-        missing("Wakefield Christmas Market")
+        wanted("Wakefield Christmas Market")
           ? fetchCouncilSeasonalContext().catch(() => null)
           : null,
-        missing("Tileyard North Christmas Market")
+        wanted("Tileyard North Christmas Market")
           ? readers
               .fetchEventDetailContextByUrl(
                 marketUrls["Tileyard North Christmas Market"],
@@ -481,12 +486,14 @@ async function events(
               .catch(() => null)
           : null,
       ]);
+      const reviewed = [
+        ...(council?.eventCards || []),
+        ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
+      ].filter((c: any) => wanted(c.title));
+      const replaced = new Set(reviewed.map((c: any) => normal(c.title)));
       raw = [
-        ...catalogue,
-        ...[
-          ...(council?.eventCards || []),
-          ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
-        ].filter((c: any) => !known.has(normal(c.title))),
+        ...catalogue.filter((c: any) => !replaced.has(normal(c.title))),
+        ...reviewed,
       ];
       provenance = "weekly-catalogue-v1";
     } else {

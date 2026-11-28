@@ -228,6 +228,14 @@ export async function extractIntentAndDelta(
       delta.includeCategories = [];
     } else delta.includeCategories = ["music"];
   }
+  // "Anything in the evening?" after a music search asks for anything at all.
+  if (
+    !music &&
+    /^\W*(?:(?:and|so|is there)\s+)?anything\s+(?:(?:on\s+)?(?:in the (?:morning|afternoon|evening)|tonight|this evening))\b/i.test(
+      q,
+    )
+  )
+    delta.anyCategory = true;
   const weekday = q
     .match(
       /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,

@@ -338,6 +338,7 @@ export async function composeResponse<
         console.info(`Composer ${provider} rejected: ${rejected.split(":")[0]}`);
         continue;
       }
+      console.info(`Composer ${provider} used`);
       return {
         ...response,
         reply,

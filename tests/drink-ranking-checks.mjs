@@ -15,7 +15,18 @@ const withSite=[{id:'a',name:'Cafe',website:'https://example.org'}];
 assert.equal(await checkMenus(withSite,{call:()=>new Promise(()=>{})}),withSite);
 await checkMenus(withSite,{call:async()=>({response:{ok:false},data:{}})});
 await checkMenus(withSite,{});
+// Prose around the JSON, split across blocks, no longer loses a proven menu.
+const menu='https://example.org/menu';const realFetch=globalThis.fetch;
+globalThis.fetch=async()=>new Response('<p>Hot chocolate with cream</p>');
+process.env.AW_MENU_BUDGET_MS='7000';
+const reply=text=>({call:async()=>({response:{ok:true},data:{stop_reason:'end_turn',content:[{type:'web_search_tool_result',content:[{url:menu}]},...text.map(t=>({type:'text',text:t}))]}})});
+const proven=await checkMenus(withSite,reply(['Here is what I found:\n```json\n{"menus":[{"id":"a","url":"'+menu+'","quote":"Hot choco','late with cream"}]}\n```']));
+assert.equal(proven[0].hotChocolateMenu,true);
+assert.equal(await checkMenus(withSite,reply(['I could not find a menu.'])),withSite);
+globalThis.fetch=realFetch;
 console.info=log;
+assert.match(lines[3],/stage=checked places=1 confirmed=1 stop=end_turn$/);
+assert.match(lines[4],/stage=failed places=1 confirmed=0 error=SyntaxError stop=end_turn$/);
 assert.match(lines[0],/^AW menu check \d+ms stage=timed-out places=1 confirmed=0$/);
 assert.match(lines[1],/stage=provider-error/);
 assert.match(lines[2],/stage=skipped/);

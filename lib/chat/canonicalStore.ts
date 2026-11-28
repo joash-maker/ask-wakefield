@@ -120,6 +120,27 @@ const marketUrls: Record<string, string> = {
     "https://experiencewakefield.co.uk/event/the-hepworth-wakefield-festive-market/",
   "Wakefield Christmas Market": COUNCIL_CHRISTMAS_URL,
 };
+// Organiser parking advice that the event listing itself does not carry.
+// Checked by hand on 28 November 2026 and expires with the market.
+function reviewedParking(record: CanonicalRecord) {
+  if (
+    record.title !== "Tileyard North Christmas Market" ||
+    record.fields.sections?.parking?.length ||
+    londonCalendar().today > "2026-12-20"
+  )
+    return null;
+  return {
+    parking: [
+      "The market organisers advise using the Tileyard North car park. Please check the car park signs for the parking terms.",
+    ],
+    parkingLinks: [
+      {
+        title: "Market organisers’ parking advice",
+        url: "https://wakefieldchristmasmarkets.co.uk/",
+      },
+    ],
+  };
+}
 async function eventDetail(s: ConversationState, messages: any[]) {
   const prior =
     s.resultCards.find((r: any) => r.id === s.selectedId) ||
@@ -257,6 +278,15 @@ async function eventDetail(s: ConversationState, messages: any[]) {
   const oldCards = s.resultCards.filter(
     (c: any) => c.entityType === "event" && c.id !== record.id,
   );
+  const reviewed = reviewedParking(record);
+  if (reviewed) {
+    record.fields.sections = {
+      programme: [],
+      ...(record.fields.sections || {}),
+      ...reviewed,
+    };
+    previous.constraints.eventFocus.sections = record.fields.sections;
+  }
   const context = {
     eventFocus: previous.constraints.eventFocus,
     outing,
@@ -471,6 +501,7 @@ async function events(
   if (s.area === "Wakefield city centre")
     selected = selected.filter(eventInWakefieldCity);
   const day = s.weekday ? weekdayInWindow(s.weekday, window) : null;
+  const pool = selected;
   if (s.weekday)
     selected = selected
       .filter(
@@ -496,43 +527,33 @@ async function events(
         dates: [window.start],
         ...timesForCard({ ...r, dates: [window.start] }),
       }));
-  if (s.timeWindow)
-    selected = selected.filter((r) => {
-      const clock = timesForCard({
-        ...r,
-        dates: r.dates?.length ? r.dates : r.occurrenceDates,
-      });
-      // A drop-in market or fair can be visited after its published start.
-      // Keep fixed-start performances on the existing start-time rule.
-      const window = s.timeWindow!;
-      const minutes = (value: string) => {
-        const [hours, mins] = value.split(":").map(Number);
-        return hours * 60 + mins;
-      };
-      if (!clock.start) return false;
-      const start = minutes(clock.start);
-      const startsInWindow =
-        start >= window.startHour * 60 && start < window.endHour * 60;
-      const dropIn =
-        /\b(?:christmas market|festive market|craft fair|gift fair)\b/i.test(r.title) &&
-        !r.fields.performanceStart;
-      return startsInWindow || Boolean(
-        dropIn && clock.end &&
-        start < window.endHour * 60 &&
-        minutes(clock.end) > window.startHour * 60
+  const matches = (r: CanonicalRecord) =>
+    (!s.timeWindow || fitsTimeWindow(r, s.timeWindow)) &&
+    (!s.freeOnly || r.priceStatus === "free") &&
+    (!s.paidOnly || ["paid", "variable"].includes(r.priceStatus || "")) &&
+    (!s.family || Boolean(r.familyVerified)) &&
+    s.includeCategories.every((c) => r.categories.includes(c)) &&
+    !s.excludeCategories.some((c) => r.categories.includes(c));
+  selected = selected.filter(matches);
+  // An empty day still deserves a way forward: name the next day in the same
+  // period that meets every other requirement, without listing off-date events.
+  let nextMatch: string | null = null;
+  const chosen = day || (window.kind === "day" ? window.start : null);
+  if (chosen && !selected.length) {
+    const next = new Date(chosen + "T12:00:00Z");
+    for (let i = 0; i < 7 && !nextMatch; i++) {
+      next.setUTCDate(next.getUTCDate() + 1);
+      const date = next.toISOString().slice(0, 10);
+      if (date > window.end) break;
+      const found = pool.some(
+        (r) =>
+          ((r.startDate === date && r.endDate === date) ||
+            r.occurrenceDates?.includes(date)) &&
+          matches({ ...r, dates: [date], ...timesForCard({ ...r, dates: [date] }) }),
       );
-    });
-  if (s.freeOnly) selected = selected.filter((r) => r.priceStatus === "free");
-  if (s.paidOnly)
-    selected = selected.filter((r) =>
-      ["paid", "variable"].includes(r.priceStatus || ""),
-    );
-  if (s.family) selected = selected.filter((r) => r.familyVerified);
-  selected = selected.filter(
-    (r) =>
-      s.includeCategories.every((c) => r.categories.includes(c)) &&
-      !s.excludeCategories.some((c) => r.categories.includes(c)),
-  );
+      if (found) nextMatch = date;
+    }
+  }
   const updated = records.map((r) => selected.find((c) => c.id === r.id) || r);
   return {
     ...base(
@@ -541,6 +562,7 @@ async function events(
       window.kind === "weekend" ? "cards-first-v17" : provenance,
       {
         allRecords: updated,
+        nextMatch,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?/i.test(
           s.question,
         ),
@@ -548,6 +570,35 @@ async function events(
     ),
     candidateIds: selected.map((r) => r.id),
   };
+}
+function fitsTimeWindow(
+  r: CanonicalRecord,
+  window: NonNullable<ConversationState["timeWindow"]>,
+) {
+  const clock = timesForCard({
+    ...r,
+    dates: r.dates?.length ? r.dates : r.occurrenceDates,
+  });
+  if (!clock.start) return false;
+  const minutes = (value: string) => {
+    const [hours, mins] = value.split(":").map(Number);
+    return hours * 60 + mins;
+  };
+  const start = minutes(clock.start);
+  // A drop-in market or fair can be visited after its published start.
+  // Fixed-start performances stay on the start-time rule.
+  const dropIn =
+    /\b(?:christmas market|festive market|craft fair|gift fair)\b/i.test(r.title) &&
+    !r.fields.performanceStart;
+  return (
+    (start >= window.startHour * 60 && start < window.endHour * 60) ||
+    Boolean(
+      dropIn &&
+        clock.end &&
+        start < window.endHour * 60 &&
+        minutes(clock.end) > window.startHour * 60,
+    )
+  );
 }
 async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
   const p = PLACES.find(

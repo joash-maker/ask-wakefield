@@ -47,8 +47,9 @@ function guidanceText(r: CanonicalRecord) {
   );
 }
 export function renderResponse(payload: VerifiedPayload) {
-  const { records, retrieval, state } = payload,
+  const { retrieval, state } = payload,
     ctx = retrieval.context || {};
+  const { records } = payload;
   let reply = "",
     question = "";
   const mode = retrieval.mode;
@@ -134,8 +135,8 @@ export function renderResponse(payload: VerifiedPayload) {
           { musicOnly: state.includeCategories.includes("music") },
         )
       : "What day would you like to go?";
-    if (!records.length && state.weekday)
-      reply = `I could not verify matching ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.constraints.eventWeek?.filters?.day && new Date(state.dateRange.start + "T12:00:00Z") ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""}. I’ve kept your original dates and requirements.`;
+    if (!records.length && (state.weekday || ctx.nextMatch))
+      reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
     if (state.area === "Wakefield city centre")
       reply =
         "For Wakefield city" +
@@ -174,6 +175,8 @@ export function renderResponse(payload: VerifiedPayload) {
     if (!records.length && state.family)
       reply =
         "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+    if (ctx.nextMatch && !ctx.unsupported && !state.family)
+      reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     question =
       state.weekday || state.timeWindow
         ? records.length
@@ -246,10 +249,19 @@ export function renderResponse(payload: VerifiedPayload) {
         const food = ctx.foodContext || {};
         const plan = food.plan || { needs: /hot chocolate/i.test(state.question) ? ["hot_chocolate"] : ["coffee"] };
         const picks = records.filter(p => p.entityType === "place" && p.fields.disposition === "suitable");
-        reply = "If you’re heading to " + r.title + ", here’s how I’d plan the visit.\n\nParking\n" + reply;
+        const onNow = fields.sections?.programme?.find((t: string) =>
+          /\b(?:street food|food|drinks?|coffee|hot chocolate)\b/i.test(t),
+        );
+        reply =
+          "If you’re heading to " + r.title + ", here’s how I’d plan the visit." +
+          (time.start && time.end && dates.length === 1
+            ? " It’s listed for " + time.start + "–" + time.end + " on " + dateText + "."
+            : "") +
+          "\n\nParking\n" + reply;
         reply += "\n\nCoffee and hot drinks\n" + (picks.length
           ? picks.map(p => renderFoodOption({ ...p.fields, name: p.title, sourceUrl: p.sourceUrl }, plan)).join("\n\n")
-          : "I haven’t confirmed a suitable drink stop for your visit yet.");
+          : "I haven’t confirmed a suitable drink stop for your visit yet.") +
+          (onNow ? "\n\nAt the event: " + onNow : "");
         if (food.chocolateUnknown && picks.length)
           reply += "\n\nCoffee is listed, but I haven’t confirmed hot chocolate on the current menus.";
         if (picks.some(p => p.fields.sourceKind === "branch-listing"))

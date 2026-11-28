@@ -23,6 +23,11 @@ export async function extractIntentAndDelta(
   const q = question.trim(),
     n = norm(q),
     cal = londonCalendar();
+  // "Where can we park?" is a parking question. "Thornes Park" is not.
+  const asksParking =
+    /\bparking\b|\bwhere (?:\w+ ){0,3}park\b|\b(?:place|somewhere) to park\b/i.test(
+      q,
+    );
   const delta: TurnDelta = {
     question: q,
     operation: "discover",
@@ -131,7 +136,7 @@ export async function extractIntentAndDelta(
           : services
             ? "services"
             : undefined;
-  if (previous.topic === "events" && /parking/i.test(q)) topic = "events";
+  if (previous.topic === "events" && asksParking) topic = "events";
   if (
     previous.constraints.indoorGuide &&
     /city centre|parking/i.test(q) &&
@@ -207,7 +212,7 @@ export async function extractIntentAndDelta(
     !isEvent
   )
     delta.operation = "hours";
-  if (/\bparking\b/i.test(q)) delta.operation = "parking";
+  if (asksParking) delta.operation = "parking";
   if (/\b(?:more|others|another|alternatives)\b/i.test(q) && !delta.selectedId)
     delta.operation = "more";
   if (
@@ -340,8 +345,11 @@ export async function extractIntentAndDelta(
     /tileyard.*christmas|wakefield christmas market|wood street.*christmas|christmas.*wood street|hepworth wakefield festive market|light up wakefield/i.exec(
       q,
     );
-  if (namedMarket && !needs.length) {
+  // "Coffee and parking at the market" is one visit: keep the destination.
+  const marketParking = Boolean(namedMarket) && asksParking;
+  if (namedMarket && (!needs.length || marketParking)) {
     delta.topic = "events";
+    delta.newTopic = false;
     delta.selectedName = /tileyard/i.test(q)
       ? "Tileyard North Christmas Market"
       : /hepworth/i.test(q)
@@ -351,7 +359,7 @@ export async function extractIntentAndDelta(
           : "Wakefield Christmas Market";
     delta.operation = /what time|when|close|start/i.test(q)
       ? "hours"
-      : /parking/i.test(q)
+      : asksParking
         ? "parking"
         : "detail";
   }
@@ -438,6 +446,7 @@ export async function extractIntentAndDelta(
       /warm(?:ing)? up|sit down/i.test(q)) &&
     (!isEvent || needs.length) &&
     !station &&
+    !asksParking &&
     !/\b(?:BSL|parking|parade|switch.on|tickets?)\b/i.test(q)
   ) {
     const service: any = outingServices();

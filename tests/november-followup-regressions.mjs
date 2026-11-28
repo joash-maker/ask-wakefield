@@ -84,7 +84,7 @@ assert.match(sunday.reply,/Sunday Concert/);assert.doesNotMatch(sunday.reply,/Bi
 music=false;
 const emptySaturday=await ask('What about Saturday?',await ask('What’s on this week?'));
 const none=await ask('Any music events?',emptySaturday);
-assert.equal(none.verification,'weekly-followup-v1');assert.match(none.reply,/could not verify matching music events on Saturday 28 November 2026/);assert.equal(none.sources.length,0);
+assert.equal(none.verification,'weekly-followup-v1');assert.match(none.reply,/couldn’t find any music events on Saturday 28 November 2026/);assert.equal(none.sources.length,0);
 assert.doesNotMatch(none.reply,/Rodeo|Sunday Concert|Friday/);
 assert.equal(modelCalls,0);assert(placeQueries.some(q=>/Wakefield city centre/i.test(q)));
 console.log('26 November replays passed: rainy-day → parking → verified coffee/hot chocolate; source parity; no menu/no invented match; organiser duplicate reconciliation; signed category and Saturday/music continuity; empty matches stay within Saturday.');

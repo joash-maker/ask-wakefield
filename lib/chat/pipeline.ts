@@ -6,6 +6,7 @@ import {
 } from "./state.ts";
 import { queryAndFilterCanonicalRecords } from "./canonicalStore.ts";
 import { verifyAndRenderResponse } from "./verifier.ts";
+import { composeResponse } from "./composer.ts";
 export async function runChatPipeline(messages: any[], previous: any = null) {
   const question =
     messages.filter((m) => m.role === "user").at(-1)?.content || "";
@@ -27,7 +28,12 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     delta,
     messages,
   );
-  const response = verifyAndRenderResponse(retrieval, state);
+  const response = await composeResponse(
+    verifyAndRenderResponse(retrieval, state),
+    retrieval,
+    state,
+    messages,
+  );
   const visibleIds = retrieval.candidateIds.filter(
     (id) => !retrieval.context?.suggestionIds?.includes(id),
   );

@@ -275,7 +275,7 @@
       "preservedSaturday": true,
       "visibleAfternoonMusic": false,
       "passed": true,
-      "reply": "I could not verify matching music events on Saturday 28 November 2026 in the evening. I’ve kept your original dates and requirements.\n\nWould you like to try another date or type of activity?",
+      "reply": "I couldn’t find any music events on Saturday 28 November 2026 in the evening in the listings I checked.\n\nWould you like to try another date or type of activity?",
       "sources": []
     },
     {

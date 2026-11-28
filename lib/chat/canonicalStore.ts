@@ -121,7 +121,8 @@ const marketUrls: Record<string, string> = {
     "https://experiencewakefield.co.uk/event/the-hepworth-wakefield-festive-market/",
   "Wakefield Christmas Market": COUNCIL_CHRISTMAS_URL,
 };
-// Organiser parking advice that the event listing itself does not carry.
+// Parking advice that the event listing itself does not carry: the organisers,
+// a local residents' guide (updated 31 October 2026) and The Hepworth.
 // Checked by hand on 28 November 2026 and expires with the market.
 function reviewedParking(record: CanonicalRecord) {
   if (
@@ -132,12 +133,22 @@ function reviewedParking(record: CanonicalRecord) {
     return null;
   return {
     parking: [
-      "The market organisers advise using the Tileyard North car park. Please check the car park signs for the parking terms.",
+      "The market organisers advise using the Tileyard North car park on Barnsley Road, also known as the Waterfront Car Park. It’s a small car park, so it may fill up.",
+      "A local residents’ guide says it’s for permit holders only during the day on weekdays. Please check the car park signs for the parking terms before you leave your car.",
+      "If it’s full, try The Hepworth’s pay and display car park on Thornes Lane.",
     ],
     parkingLinks: [
       {
         title: "Market organisers’ parking advice",
         url: "https://wakefieldchristmasmarkets.co.uk/",
+      },
+      {
+        title: "Residents’ parking guide",
+        url: "https://hebblewharfresidents.org/car-parking/",
+      },
+      {
+        title: "The Hepworth’s parking information",
+        url: "https://hepworthwakefield.org/your-visit/getting-here/",
       },
     ],
   };

@@ -22,6 +22,9 @@ for(const q of [
  assert.doesNotMatch(a.reply,/Which event|Where are you heading/,q);
  assert.match(a.reply,/Tileyard North car park/,q);assert.match(a.reply,/Coffee and hot drinks/,q);
  assert(a.sources.some(s=>s.url==='https://wakefieldchristmasmarkets.co.uk/'),q);
+ assert.match(a.reply,/may fill up/,q);assert.match(a.reply,/permit holders only during the day on weekdays/,q);
+ assert.match(a.reply,/If it’s full, try The Hepworth’s pay and display car park on Thornes Lane/,q);
+ for(const u of ['https://hebblewharfresidents.org/car-parking/','https://hepworthwakefield.org/your-visit/getting-here/'])assert(a.sources.some(s=>s.url===u),q+u);
  assert.doesNotMatch(a.reply,/WF1 5JT|free parking|5:30/i,'Unverified parking claims stay out');
  assert.equal(a.composedBy,'rules');
  console.log('--- '+q+'\n'+a.reply+'\n');

@@ -178,6 +178,30 @@ const OPENERS = new Set(
 const words = (text: string) =>
   text.toLowerCase().replace(/[’']/g, "").match(/\p{L}+/gu) || [];
 
+// Models often mistype long addresses or reword link text, so they only ever see
+// short references. The real link is put back before the checks run.
+export function maskLinks(draft: string) {
+  const found: { label: string; url: string }[] = [];
+  const mask = (text: string) =>
+    text.replace(/\[([^\]]*)\]\(([^)\s]+)\)/g, (_, label, url) => {
+      let i = found.findIndex((f) => f.url === url && f.label === label);
+      if (i < 0) i = found.push({ label, url }) - 1;
+      return `[${label}](L${i + 1})`;
+    });
+  const restore = (text: string) =>
+    text.replace(/\[([^\]]*)\]\(L(\d+)\)/g, (whole, label, n) => {
+      const link = found[n - 1];
+      // Another item's name on this reference means the two were swapped.
+      const swapped = found.some(
+        (f) =>
+          f.label !== link?.label &&
+          f.label.toLowerCase() === label.toLowerCase(),
+      );
+      return link && !swapped ? `[${link.label}](${link.url})` : whole;
+    });
+  return { mask, restore };
+}
+
 export function checkComposition(
   output: string,
   draft: string,
@@ -339,7 +363,9 @@ export async function composeResponse<
     .slice(-6)
     .map((m) => "- " + m.content.slice(0, 600))
     .join("\n");
-  const prompt = `The visitor's questions, oldest first:\n${history}\n\nVERIFIED DRAFT:\n${draft}\n\nKEEP EXACTLY:\n${caveats(draft).join("\n") || "(none)"}`;
+  const { mask, restore } = maskLinks(draft);
+  const shown = mask(draft);
+  const prompt = `The visitor's questions, oldest first:\n${history}\n\nVERIFIED DRAFT:\n${shown}\n\nKEEP EXACTLY:\n${caveats(shown).join("\n") || "(none)"}`;
   const titles = retrieval.records.map((r) => r.title);
   // One budget for the whole step, so wording never doubles the wait.
   const deadline =
@@ -355,7 +381,9 @@ export async function composeResponse<
     // Hold some time back for the second provider in case the first fails.
     const timeout = index < order.length - 1 ? Math.ceil(left * 0.65) : left;
     try {
-      const reply = await callProvider(provider, prompt, env, timeout);
+      const reply = restore(
+        await callProvider(provider, prompt, env, timeout),
+      );
       const rejected = checkComposition(reply, draft, titles, state.question);
       if (rejected) {
         // Reason codes only: no visitor text or model prose in logs.

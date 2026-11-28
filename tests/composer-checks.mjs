@@ -61,4 +61,12 @@ assert.equal(a.composedBy,'rules');assert.equal(a.reply,draft,'A useful verified
 for(const [state,r] of [[{restrictions:['allergy']},retrieval],[{restrictions:[]},{...retrieval,mode:'guidance'}],[{restrictions:[]},{...retrieval,candidateIds:[]}],[{restrictions:[]},{...retrieval,context:{closed:true}}]]){
  a=await run({},state,r);assert.equal(a.composedBy,'rules');assert.deepEqual(a.calls,[]);
 }
+// The model sees short references, and the real links come back.
+let sent='';
+globalThis.fetch=async(url,options)=>{sent=JSON.parse(options.body).messages[0].content;return anthropic(good.replace('(https://example.org/market)','(L1)').replace('[Corner Cafe](https://example.org/cafe)','[the cafe](L2)'));};
+let masked=await composeResponse(response,retrieval,{restrictions:[]},messages,env);
+assert.doesNotMatch(sent,/https:/);assert.equal(masked.composedBy,'anthropic');assert.equal(masked.reply,good);
+for(const wrong of [good.replace('(https://example.org/market)','(L9)'),good.replace('[Winter Market](https://example.org/market)','[Winter Market](L2)')]){
+ a=await run({anthropic:()=>anthropic(wrong)});assert.equal(a.composedBy,'rules',wrong);
+}
 console.log('Composer checks passed: invented facts rejected, caveats kept, provider fallback and safe default.');

@@ -202,6 +202,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
                 .toLowerCase() === s.weekday,
           );
   }
+  // "Tonight" at a named event means that date, even on first mention.
+  const asked = s.dateRange?.kind === "day" ? s.dateRange.start : null;
+  if (asked && selectedDates.includes(asked)) selectedDates = [asked];
   const clocks = timesForCard({ ...record, dates: selectedDates });
   record = {
     ...record,
@@ -381,6 +384,13 @@ async function eveningRecords(
     },
   };
 }
+// The event page's own programme text is the evidence for this note.
+function withLiveMusic(context: any) {
+  const text = (context.eventSections?.programme || []).join(" ");
+  return /(?<!no )\blive music\b/i.test(text)
+    ? { ...context.eventDetailCard, advertisesLiveMusic: true }
+    : context.eventDetailCard;
+}
 async function events(
   s: ConversationState,
   messages: any[],
@@ -452,7 +462,32 @@ async function events(
   else {
     const catalogue = await loadCatalogueWeek(window);
     if (catalogue !== null) {
-      raw = catalogue;
+      // The reviewed seasonal pages are not in the daily collection, so a
+      // catalogue answer would otherwise leave out the Christmas markets.
+      // Only during the reviewed 2026 season, and only for what is missing.
+      const known = new Set(catalogue.map((c: any) => normal(c.title)));
+      const seasonal = window.from <= "2026-12-20" && window.end >= "2026-11-26";
+      const missing = (title: string) => seasonal && !known.has(normal(title));
+      const [council, tileyard] = await Promise.all([
+        missing("Wakefield Christmas Market")
+          ? fetchCouncilSeasonalContext().catch(() => null)
+          : null,
+        missing("Tileyard North Christmas Market")
+          ? readers
+              .fetchEventDetailContextByUrl(
+                marketUrls["Tileyard North Christmas Market"],
+                "Tileyard North Christmas Market",
+              )
+              .catch(() => null)
+          : null,
+      ]);
+      raw = [
+        ...catalogue,
+        ...[
+          ...(council?.eventCards || []),
+          ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
+        ].filter((c: any) => !known.has(normal(c.title))),
+      ];
       provenance = "weekly-catalogue-v1";
     } else {
       const [experience, wx, council, tileyard, supplement] = await Promise.all(
@@ -480,7 +515,7 @@ async function events(
         ...(experience?.listingEventCards || []),
         ...(wx?.eventCards || []),
         ...(council?.eventCards || []),
-        ...(tileyard?.eventDetailCard ? [tileyard.eventDetailCard] : []),
+        ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
         ...(supplement || []),
       ];
     }
@@ -554,6 +589,26 @@ async function events(
       if (found) nextMatch = date;
     }
   }
+  // Not a gig listing, but worth saying when nothing else matches "live bands".
+  const liveMusicToo =
+    !selected.length && chosen && s.includeCategories.includes("music")
+      ? pool
+          .filter(
+            (r) =>
+              r.fields.advertisesLiveMusic &&
+              r.sourceUrl &&
+              r.occurrenceDates?.includes(chosen),
+          )
+          .map((r) => ({ ...r, dates: [chosen], ...timesForCard({ ...r, dates: [chosen] }) }))
+          .filter(
+            (r) =>
+              (!s.timeWindow || (r.end != null && +r.end.slice(0, 2) > s.timeWindow.startHour)) &&
+              (!s.freeOnly || r.priceStatus === "free") &&
+              !s.family,
+          )
+          .slice(0, 2)
+          .map((r) => ({ title: r.title, url: r.sourceUrl!, start: r.start, end: r.end }))
+      : [];
   const updated = records.map((r) => selected.find((c) => c.id === r.id) || r);
   return {
     ...base(
@@ -563,6 +618,7 @@ async function events(
       {
         allRecords: updated,
         nextMatch,
+        liveMusicToo,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?/i.test(
           s.question,
         ),
@@ -694,6 +750,21 @@ async function outingFood(
   }
   plan.exactTime = requested != null;
   const window = (foodWindow as any)(context, plan, requested);
+  // "Tonight" must not be answered with cafes that shut in the afternoon.
+  if (requested == null && s.timeWindow && plan.timing === "during") {
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date());
+    const now = context.dates?.includes(londonCalendar().today)
+      ? +clock.slice(0, 2) * 60 + +clock.slice(3)
+      : 0;
+    const from = Math.max(window.windowStart, s.timeWindow.startHour * 60, now);
+    const until = Math.min(window.windowEnd, s.timeWindow.endHour * 60);
+    if (from < until) Object.assign(window, { windowStart: from, windowEnd: until });
+  }
   let options: any[] = previous.options || [];
   if (!options.length || (!plan.namedBrand && !plan.referencePrevious)) {
     const found = await services.discover?.(window, plan, new Date());
@@ -784,7 +855,8 @@ async function outingFood(
   const records = cited.map((p: any) =>
     timedRecord(p, shown.length ? "suitable" : "closed"),
   );
-  const closedNotes = shown.length
+  // An evening request needs evening options, not a list of afternoon closures.
+  const closedNotes = shown.length && !s.timeWindow
     ? closed
         .filter((p: any) => {
           const end =

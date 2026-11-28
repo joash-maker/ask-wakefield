@@ -175,6 +175,10 @@ export function renderResponse(payload: VerifiedPayload) {
     if (!records.length && state.family)
       reply =
         "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+    for (const m of ctx.unsupported ? [] : ctx.liveMusicToo || []) {
+      reply += `\n\n[${m.title}](${m.url}) advertises live music${m.start && m.end ? " and is listed " + m.start + "–" + m.end : ""} that day. I haven’t confirmed which acts play or when.`;
+      sources.push({ title: m.title + " - official event page", url: m.url });
+    }
     if (ctx.nextMatch && !ctx.unsupported && !state.family)
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     question =
@@ -463,8 +467,9 @@ export function renderResponse(payload: VerifiedPayload) {
           )
           .join(" ");
     if (ctx.chocolateUnknown && records.length)
-      reply +=
-        "\n\nI’ve confirmed drink service, but not hot chocolate on their current menus.";
+      reply =
+        "I’ve confirmed drink service, but not hot chocolate on their current menus.\n\n" +
+        reply;
     if (/sit(?:ting)? down|seating/i.test(state.question) && records.length)
       reply +=
         " These branches list dine-in service. I haven’t checked whether a table is free.";

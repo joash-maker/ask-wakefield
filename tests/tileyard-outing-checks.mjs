@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const NativeDate=Date,now='2026-11-28T13:45:00Z';
 globalThis.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[now]));}static now(){return NativeDate.parse(now);}};
-process.env.ANTHROPIC_API_KEY='test';process.env.GOOGLE_PLACES_ENABLED='false';process.env.AW_EVENT_CATALOGUE_ENABLED='false';
+process.env.ANTHROPIC_API_KEY='test';process.env.GOOGLE_PLACES_API_KEY='fixture';process.env.AW_EVENT_CATALOGUE_ENABLED='false';
 const url='https://experiencewakefield.co.uk/event/tileyard-north-christmas-market/';
 const html=fs.readFileSync(new URL('./fixtures/tileyard-christmas-2026.html',import.meta.url),'utf8');
 globalThis.fetch=async u=>String(u)===url?new Response(html):new Response('Not found',{status:404});
+// Places answers 404 until the replay below supplies results.
 const {default:handler}=await import('../api/chat.js');let n=0;
 async function ask(q,prior){
  const messages=[...(prior?.messages||[]),{role:'user',content:q}];
@@ -50,3 +51,30 @@ embellish=true;
 const rejected=await ask(question);
 assert.equal(rejected.composedBy,'rules');assert.doesNotMatch(rejected.reply,/free after/);
 console.log('Tileyard outing checks passed.');
+// Replay of the 28 November live test: evening drinks, a catalogue answer that
+// includes the seasonal market, and "live bands" on its trading day.
+process.env.AI_COMPOSER_ENABLED='false';
+const day=[0,1,2,3,4,5,6];
+const cafe=(id,name,close)=>({id,displayName:{text:name},businessStatus:'OPERATIONAL',formattedAddress:'1 Test Street, Wakefield WF1 1AA',location:{latitude:53.6766,longitude:-1.4905},servesCoffee:true,googleMapsUri:'https://maps.google.com/?cid='+id,
+ currentOpeningHours:{openNow:true,periods:[{open:{day:6,hour:8,minute:0,date:{year:2026,month:11,day:28}},close:{day:6,hour:close,minute:0,date:{year:2026,month:11,day:28}}}]}});
+globalThis.fetch=async u=>{
+ if(String(u)===url)return new Response(html);
+ if(String(u).includes('places.googleapis.com'))return new Response(JSON.stringify({places:[cafe('1','Afternoon Cafe',16),cafe('2','Evening Cafe',21)]}));
+ return new Response('Not found',{status:404});
+};
+const market=await ask(question);
+console.log('--- market\n'+market.reply);
+assert.match(market.reply,/Evening Cafe/);assert.doesNotMatch(market.reply,/Afternoon Cafe/,'A cafe shut at 4pm cannot serve a visit tonight');
+const chocolate=await ask('Could we get a hot chocolate?',market);
+assert.match(chocolate.reply,/^I’ve confirmed drink service, but not hot chocolate/);assert.match(chocolate.reply,/Evening Cafe/);
+assert.doesNotMatch(chocolate.reply,/Afternoon Cafe/,'A cafe shut at 4pm cannot serve a visit tonight');
+console.log('--- hot chocolate\n'+chocolate.reply);
+const week=await ask("What's on this week in Wakefield?");
+const saturday=await ask('What about Saturday?',week);
+assert.match(saturday.reply,/Tileyard North Christmas Market/);
+const bands=await ask('Live bands?',saturday);
+assert.match(bands.reply,/Tileyard North Christmas Market[^\n]*advertises live music/);
+const late=await ask('Anything in the evening?',bands);
+assert.match(late.reply,/advertises live music/);
+console.log('--- bands\n'+late.reply);
+console.log('Live replay checks passed.');

@@ -24,9 +24,9 @@ Rules:
 Reply with the rewritten answer only.`;
 
 export function composerEnabled(env: Env = process.env) {
-  if (env.AI_COMPOSER_ENABLED === "false") return false;
-  // On by default for previews only. Production needs an explicit opt-in.
-  return env.AI_COMPOSER_ENABLED === "true" || env.VERCEL_ENV === "preview";
+  // Paused everywhere unless opted in. In preview testing most rewrites failed
+  // the checks, so visitors waited for wording they never saw.
+  return env.AI_COMPOSER_ENABLED === "true";
 }
 
 export function providerOrder(env: Env = process.env): Provider[] {

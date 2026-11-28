@@ -30,7 +30,8 @@ bad(good.replace('[Corner Cafe](https://example.org/cafe) lists coffee until 3pm
 // Provider selection and fail-safe behaviour.
 assert.equal(composerEnabled({}),false);
 assert.equal(composerEnabled({VERCEL_ENV:'production'}),false);
-assert.equal(composerEnabled({VERCEL_ENV:'preview'}),true);
+assert.equal(composerEnabled({VERCEL_ENV:'preview'}),false);
+assert.equal(composerEnabled({VERCEL_ENV:'preview',AI_COMPOSER_ENABLED:'true'}),true);
 assert.equal(composerEnabled({VERCEL_ENV:'preview',AI_COMPOSER_ENABLED:'false'}),false);
 const env={AI_COMPOSER_ENABLED:'true',ANTHROPIC_API_KEY:'a',OPENAI_API_KEY:'o',OPENAI_VERIFY_MODEL:'m'};
 assert.deepEqual(providerOrder(env),['anthropic','openai']);

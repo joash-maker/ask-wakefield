@@ -4,11 +4,11 @@ The deterministic pipeline finds and checks the facts. The composer only rewords
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AI_COMPOSER_ENABLED` | on for Vercel previews, off elsewhere | `true` enables it in production, `false` turns it off |
+| `AI_COMPOSER_ENABLED` | off everywhere | `true` turns rewriting on. Paused after most live preview rewrites failed the checks |
 | `AI_PRIMARY_PROVIDER` | `anthropic` | `openai` swaps the order |
 | `AI_FALLBACK_ENABLED` | `true` | `false` stops use of the second provider |
-| `AI_COMPOSER_TIMEOUT_MS` | `9000` | Per provider |
-| `CLAUDE_COMPOSER_MODEL` | `CLAUDE_MODEL` | Anthropic wording model |
+| `AI_COMPOSER_TIMEOUT_MS` | `7000` | One budget for the whole wording step |
+| `CLAUDE_COMPOSER_MODEL` | `CLAUDE_FAST_MODEL`, then `CLAUDE_MODEL` | Anthropic wording model |
 | `OPENAI_MODEL` | `OPENAI_VERIFY_MODEL` | OpenAI wording model. OpenAI is skipped if neither is set |
 
 The response field `composedBy` shows `anthropic`, `openai` or `rules`.

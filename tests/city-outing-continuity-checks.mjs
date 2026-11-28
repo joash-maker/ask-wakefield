@@ -105,7 +105,7 @@ assert.equal(listedDrinks.verification,'outing-food-v2');assert.match(listedDrin
 // The alternative spelling must retain the same week too, even though the
 // generic topic scoper would otherwise call this a fresh request.
 const cityOn=await ask("What's on in Wakefield City?",week);
-assert.equal(cityOn.verification,'weekly-followup-v1');assert.equal(cityOn.state.constraints.eventWeek.start,week.state.constraints.eventWeek.start);
+assert.equal(cityOn.verification,'weekly-catalogue-v1');assert.equal(cityOn.state.constraints.eventWeek.start,week.state.constraints.eventWeek.start);
 const reset=await ask('Full list again',city);
 assert.match(reset.reply,/Castleford Craft/);assert.equal(reset.state.constraints.eventWeek.filters.area,undefined);
 const friday=await ask('Friday in Wakefield City?',city);

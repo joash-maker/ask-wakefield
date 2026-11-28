@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 const NativeDate=Date,now='2026-11-28T14:30:00Z';globalThis.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[now]));}static now(){return NativeDate.parse(now);}};
 process.env.ANTHROPIC_API_KEY='test';process.env.AI_COMPOSER_ENABLED='false';process.env.GOOGLE_PLACES_ENABLED='false';
-const {openChatEnabled,checkOpenReply,LABEL}=await import('../lib/chat/openChat.ts');
+const {openChatEnabled,checkOpenReply,LABEL,REDIRECT,OPEN_PROMPT}=await import('../lib/chat/openChat.ts');
 assert.equal(openChatEnabled({}),false);assert.equal(openChatEnabled({VERCEL_ENV:'production'}),false);
 assert.equal(openChatEnabled({VERCEL_ENV:'preview'}),true);assert.equal(openChatEnabled({VERCEL_ENV:'preview',AI_OPEN_CHAT_ENABLED:'false'}),false);
 assert.equal(checkOpenReply('Whisk eggs, flour and milk.'),null);
@@ -16,13 +16,19 @@ const ask=async(q,prior)=>{const messages=[...(prior?.messages||[]),{role:'user'
 // Disabled: nothing changes and no model is asked.
 answer='unused';const off=await ask('How do I make pancakes?');assert.notEqual(off.verification,'open-chat-v1');assert.equal(calls,0);
 process.env.AI_OPEN_CHAT_ENABLED='true';
-answer='Whisk eggs, flour and milk, then fry thin ladlefuls.';
-const pancakes=await ask('How do I make pancakes?');
-assert.equal(pancakes.verification,'open-chat-v1');assert.equal(pancakes.reply,answer+'\n\n'+LABEL);assert.deepEqual(pancakes.sources,[]);
+assert.match(OPEN_PROMPT,/REDIRECT/);assert.match(OPEN_PROMPT,/116 123/);
+// Help around a visit is answered and labelled.
+answer='Layers and comfortable shoes are a safe bet for a winter market.';
+const wear=await ask('What should I wear to a winter market?');
+assert.equal(wear.verification,'open-chat-v1');assert.equal(wear.reply,answer+'\n\n'+LABEL);assert.deepEqual(wear.sources,[]);
+// Unrelated requests get the fixed redirect.
+answer='REDIRECT';
+const pancakes=await ask('How do I make pancakes?',wear);
+assert.equal(pancakes.verification,'open-chat-v1');assert.equal(pancakes.reply,REDIRECT);
 // Local questions go to the verified pipeline.
 answer='LOCAL';const local=await ask('Where can I get a coffee in Wakefield?',pancakes);assert.notEqual(local.verification,'open-chat-v1');
 // A general aside keeps the local context.
-const context={...local.state};answer='Seven eights are 56.';const sum=await ask('What is 7 x 8?',local);assert.equal(sum.state.topic,context.topic);
+const context={...local.state};answer='REDIRECT';const sum=await ask('What is 7 x 8?',local);assert.equal(sum.state.topic,context.topic);
 // Reviewed allergy wording is never replaced.
 calls=0;const allergy=await ask('I have a severe nut allergy, which cafe food is safe?');assert.equal(calls,0);assert.equal(allergy.verification,'food-requirements-v1');
 // Links are rejected and an outage falls back to the normal reply.

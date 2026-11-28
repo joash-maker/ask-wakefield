@@ -19,7 +19,7 @@ Limit: the checks compare wording against the draft. They cannot prove that a re
 
 ## Open chat
 
-Questions that are not local lookups get a general AI answer, labelled as unchecked. Local facts still come only from the verified pipeline.
+Visitors can word things however they like, but the assistant stays local. Help around a visit gets a short AI answer labelled as unchecked. Unrelated requests get a fixed redirect. Messages suggesting danger are pointed to 999 and Samaritans. Local facts still come only from the verified pipeline. Which of these applies is the model’s judgement.
 
 | Variable | Default | Effect |
 | --- | --- | --- |

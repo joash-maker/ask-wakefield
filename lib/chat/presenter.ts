@@ -178,6 +178,25 @@ export function renderResponse(payload: VerifiedPayload) {
     if (!records.length && state.family)
       reply =
         "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+    const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
+    if (running.length) {
+      const block =
+        "\n\nAlso running at the moment\nI haven’t confirmed today’s opening for these, so check before you go.\n\n" +
+        running
+          .map(
+            (e: any) =>
+              `${e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
+          )
+          .join("\n\n");
+      const note = "\n\nThis is a shortlist";
+      reply = reply.includes(note)
+        ? reply.replace(note, () => block + note)
+        : reply + block;
+      if ((state.dateRange?.start || "") !== londonCalendar().today)
+        reply = reply.replace("today’s opening", "that day’s opening");
+      for (const e of running)
+        sources.push({ title: e.title + " - official event page", url: e.url });
+    }
     for (const m of ctx.unsupported ? [] : ctx.liveMusicToo || []) {
       reply += `\n\n[${m.title}](${m.url}) advertises live music${m.start && m.end ? " and is listed " + m.start + "–" + m.end : ""} that day. I haven’t confirmed which acts play or when.`;
       sources.push({ title: m.title + " - official event page", url: m.url });

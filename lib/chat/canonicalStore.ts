@@ -677,6 +677,34 @@ async function events(
           .slice(0, 2)
           .map((r) => ({ title: r.title, url: r.sourceUrl!, start: r.start, end: r.end }))
       : [];
+  // A run with no published sessions cannot be confirmed for one day, but
+  // leaving it out makes a quiet day look empty. List it with that warning.
+  const alsoRunning = chosen
+    ? pool
+        .filter((r) => {
+          const end = r.endDate || r.startDate;
+          return (
+            !selected.some((c) => c.id === r.id) &&
+            !r.occurrenceDates?.length &&
+            r.sourceUrl &&
+            end != null &&
+            end >= chosen &&
+            (r.fields.ongoing === true ||
+              // Only runs of two weeks or more. A short range is often a
+              // single performance, which must not look like it is on.
+              (r.startDate != null &&
+                r.startDate <= chosen &&
+                Date.parse(end) - Date.parse(r.startDate) >= 13 * 86400000)) &&
+            matches(r)
+          );
+        })
+        .map((r) => ({
+          title: r.title,
+          url: r.sourceUrl!,
+          venue: r.venue || null,
+          endDate: (r.endDate || r.startDate)!,
+        }))
+    : [];
   const updated = records.map((r) => selected.find((c) => c.id === r.id) || r);
   return {
     ...base(
@@ -687,6 +715,7 @@ async function events(
         allRecords: updated,
         nextMatch,
         liveMusicToo,
+        alsoRunning,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?/i.test(
           s.question,
         ),

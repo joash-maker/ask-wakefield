@@ -1,3 +1,4 @@
+import {rateLimited} from '../lib/rate-limit.js';
 const SHEET_NAME = 'Listings';
 const HEADERS = [
   'Timestamp','Listing Name','Listing Type','Category','Audience','Venue / Address','Area / Postcode','Days & Times','Cost','Description',
@@ -10,6 +11,7 @@ export default async function handler(req,res){
   res.setHeader('Access-Control-Allow-Headers','Content-Type');
   if(req.method==='OPTIONS') return res.status(200).end();
   if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
+  if(rateLimited(req,'submit',5,10*60_000)) return res.status(429).json({error:'Too many submissions. Please try again later.'});
 
   const data=sanitiseSubmission(req.body);
   if(!data) return res.status(400).json({error:'Invalid or missing required fields'});

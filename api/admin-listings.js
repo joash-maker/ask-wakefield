@@ -1,3 +1,4 @@
+import {rateLimited} from '../lib/rate-limit.js';
 const SHEET_NAME='Listings';
 const HEADERS=[
   'Timestamp','Listing Name','Listing Type','Category','Audience','Venue / Address','Area / Postcode','Days & Times','Cost','Description',
@@ -8,6 +9,7 @@ const ALLOWED_STATUS=['New','Approved','Needs changes','Rejected'];
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
+  if(rateLimited(req,'admin',10)) return res.status(429).json({error:'Too many attempts. Try again in a minute.'});
   const body=req.body||{};
   if(!process.env.ASK_WAKEFIELD_ADMIN_PASSWORD) return res.status(503).json({error:'Admin access is not configured'});
   if(!safeEqual(String(body.password||''),String(process.env.ASK_WAKEFIELD_ADMIN_PASSWORD))) return res.status(401).json({error:'Incorrect password'});

@@ -1,9 +1,11 @@
+import {rateLimited} from '../lib/rate-limit.js';
 import {createSheetsStore,storeConfigured} from '../lib/events/store.js';
 import {buildCatalogue} from '../lib/events/catalogue.js';
 import {EVENT_SOURCES} from '../lib/events/sources.js';
 import {isAdmin,noStore} from '../lib/events/auth.js';
 export default async function handler(req,res){
  noStore(res);if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
+if(rateLimited(req,'admin',30))return res.status(429).json({error:'Too many requests. Try again in a minute.'});
  if(!isAdmin(req))return res.status(401).json({error:'Authentication required'});
  if(!storeConfigured())return res.status(503).json({error:'Use AW’s existing Google service account and event spreadsheet to configure collector storage.'});
  const store=createSheetsStore();

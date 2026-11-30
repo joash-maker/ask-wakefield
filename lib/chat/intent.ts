@@ -44,7 +44,7 @@ export async function extractIntentAndDelta(
   if (clockRequirement) delta.placeTime = clockRequirement;
   if (/\bany time|all day\b/i.test(q)) delta.placeTime = null;
   const acknowledgement =
-    /^(?:thanks(?: a lot)?|thank you(?: very much)?|cheers|great|lovely|brilliant|ok(?:ay)?|sounds good)[!.\s]*$/i.test(
+    /^(?:(?:thanks(?: a lot)?|thank you(?: very much)?|cheers|great|lovely|brilliant|perfect|cool|ok(?:ay)?|sounds good)[!,.\s]*){1,3}$/i.test(
       q,
     );
   // Taking up the offer made after a closed day.
@@ -115,6 +115,8 @@ export async function extractIntentAndDelta(
     )
   )
     needs.push("hot_chocolate");
+  if (!needs.length && /somewhere (?:\w+ ){0,2}to (?:warm up|sit down)/i.test(q))
+    needs.push("coffee");
   if (/\b(?:desserts?|cakes?|puddings?)\b/i.test(q)) needs.push("dessert");
   if (
     /\b(?:snack|bite|quick food|fast food|burgers?|chips|fries|peckish|something quick|mcdonald|greggs)\b/i.test(
@@ -178,7 +180,19 @@ export async function extractIntentAndDelta(
     !needs.length
   )
     topic = "events";
-  const namedEvent = previous.resultCards
+  // "Tell me about the Christmas market" points at the one market already listed.
+  const described =
+    /\b(?:tell me|more about|what about|how about|details|what time|when|how much|parking|park)\b/i.test(q)
+      ? q.match(/\b(?:the|that) (?:christmas |festive )?(market|fair|show|concert|trail|workshop)\b/i)?.[1]
+      : null;
+  const matching = described
+    ? previous.resultCards.filter(
+        (c) =>
+          c.entityType === "event" &&
+          new RegExp("\\b" + described + "s?\\b", "i").test(c.title || ""),
+      )
+    : [];
+  const spokenOf = previous.resultCards
     .filter(
       (c) =>
         c.entityType === "event" &&
@@ -186,6 +200,8 @@ export async function extractIntentAndDelta(
         (" " + n + " ").includes(" " + norm(c.title) + " "),
     )
     .sort((a, b) => b.title.length - a.title.length)[0];
+  const namedEvent =
+    spokenOf || (matching.length === 1 ? matching[0] : undefined);
   if (namedEvent && (!needs.length || /\bparking\b/i.test(q))) {
     topic = "events";
     delta.selectedId = namedEvent.id;
@@ -237,6 +253,14 @@ export async function extractIntentAndDelta(
   )
     delta.operation = "hours";
   if (asksParking) delta.operation = "parking";
+  // "What about parking?" after coffee is still a parking question.
+  if (
+    asksParking &&
+    previous.topic === "food" &&
+    !previous.selectedName &&
+    /^(?:(?:and|so) )?(?:(?:what|how) about )?parking[?!. ]*$/i.test(q)
+  )
+    delta.topic = topic = "events";
   if (/\b(?:more|others|another|alternatives)\b/i.test(q) && !delta.selectedId)
     delta.operation = "more";
   if (
@@ -374,7 +398,7 @@ export async function extractIntentAndDelta(
   )
     delta.operation = "detail";
   const namedMarket =
-    /tileyard.*christmas|wakefield christmas market|wood street.*christmas|christmas.*wood street|hepworth wakefield festive market|light up wakefield/i.exec(
+    /tileyard.*(?:christmas|market)|wakefield christmas market|wood street.*christmas|christmas.*wood street|hepworth wakefield festive market|light up wakefield/i.exec(
       q,
     );
   // "Coffee and parking at the market" is one visit: keep the destination.
@@ -418,7 +442,7 @@ export async function extractIntentAndDelta(
   // city. Search again rather than filtering an earlier shortlist, keep any
   // chosen day, and drop a music or time filter the visitor did not repeat.
   const broad =
-    /what(?:[’']s| is) (?:on|happening)|anything (?:on|happening|going on)|\bhappening\b|\bgoing on\b|things to do|\bevents?\b/i.test(
+    /what(?:[’']s| is) (?:on|happening)|anything (?:on|happening|going on)|\bhappening\b|\bgoing on\b|things to do|\bevents?\b|anything (?:for )?free|(?:anything|what) else\b/i.test(
       q,
     );
   if (
@@ -613,6 +637,91 @@ export async function extractIntentAndDelta(
     delta.operation = "detail";
     delete delta.planner;
     delete delta.needs;
+  }
+  // Times, price or another day for the event already being discussed.
+  const timesAsked =
+    /\bwhat time (?:does|do|is|will) (?:it|that|this|the (?:market|event|show|fair|concert))\b|\bwhen (?:does|do|will|is) (?:it|that|this|the (?:market|event|show|fair|concert)) (?:close|open|start|finish|end|shut|closing)/i.test(
+      q,
+    );
+  const priceAsked =
+    /\bhow much (?:is|does) (?:it|that|this|entry|admission)\b|\bis (?:it|entry|admission) free\b|\bdo (?:we|i|you) (?:need|have) to (?:pay|book)\b/i.test(
+      q,
+    );
+  const focused = previous.resultCards.find(
+    (c) => c.id === previous.constraints.eventFocus?.id,
+  );
+  const severalDays = Boolean(
+    focused &&
+      ((focused.occurrenceDates?.length || 0) > 1 ||
+        (focused.endDate && focused.startDate !== focused.endDate)),
+  );
+  const anotherDay =
+    severalDays &&
+    /^(?:(?:and|so) )?(?:(?:what|how) about )?(?:on )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tonight|tomorrow)[?!. ]*$/i.test(
+      q,
+    );
+  // With one café on screen, "it" may well mean the café.
+  const oneStop =
+    previous.constraints.outing?.activeTopic === "warmup" &&
+    previous.constraints.outing?.currentIds?.length === 1 &&
+    !/\bthe (?:market|event|show|fair|concert)\b/i.test(q);
+  if (
+    !namedEvent &&
+    !namedMarket &&
+    previous.constraints.eventFocus &&
+    previous.selectedName &&
+    (anotherDay || ((timesAsked || priceAsked) && !oneStop))
+  ) {
+    delta.topic = "events";
+    delta.newTopic = false;
+    delta.selectedId = previous.selectedId || undefined;
+    delta.selectedName = previous.selectedName;
+    delta.operation = timesAsked ? "hours" : "detail";
+    delete delta.planner;
+    delete delta.needs;
+    // A weekday asked about inside a week means the next one coming.
+    if (anotherDay && !delta.dateRange && delta.weekday) {
+      const next = new Date(cal.today + "T12:00:00Z");
+      const wanted = [
+        "sunday",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+      ].indexOf(delta.weekday);
+      next.setUTCDate(next.getUTCDate() + ((wanted - next.getUTCDay() + 7) % 7));
+      const d = next.toISOString().slice(0, 10);
+      delta.dateRange = { kind: "day", start: d, end: d, from: d, today: cal.today };
+    }
+  }
+  // "Anything else?" and "the full list" leave the chosen event behind.
+  const wholeList =
+    /\b(?:anything|what) else (?:is )?(?:on\b|happening)|\b(?:anything|what) else on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:full|whole) list\b/i.test(
+      q,
+    );
+  // Parking somewhere else is not about the chosen event.
+  const elsewhere = asksParking
+    ? q.match(/\b(?:for|near|at|by) the (cathedral|hepworth|theatre|museum|art house|library|station|trinity walk|ridings)\b/i)?.[1]
+    : null;
+  if (
+    previous.selectedName &&
+    !namedEvent &&
+    !namedMarket &&
+    (wholeList ||
+      (elsewhere &&
+        !previous.selectedName.toLowerCase().includes(elsewhere.toLowerCase())))
+  ) {
+    delta.clearSelection = true;
+    delete delta.selectedId;
+    delete delta.selectedName;
+    if (wholeList) {
+      delta.topic = "events";
+      delta.newTopic = false;
+      delta.operation = "discover";
+      if (!delta.dateRange && delta.weekday) delta.weekday = undefined;
+    }
   }
   return delta;
 }

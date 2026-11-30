@@ -130,7 +130,13 @@ export function renderResponse(payload: VerifiedPayload) {
   } else if (mode === "station-choice") {
     reply = "Do you mean Wakefield Westgate or Wakefield Kirkgate?";
   } else if (mode === "event-choice") {
-    reply = "Which event are you heading to?";
+    const venue = state.question.match(
+      /\b(?:for|near|at|by) (the (?:cathedral|hepworth|theatre|museum|art house|library|station|trinity walk|ridings))\b/i,
+    )?.[1];
+    reply =
+      (venue
+        ? `I haven’t checked parking for ${venue.toLowerCase()} yet. If you’re going to an event, tell me which one and I’ll look at its parking advice. `
+        : "") + "Which event are you heading to?";
   } else if (mode === "destination") {
     reply = "Where are you heading?";
   } else if (mode === "no-prior-list") {
@@ -181,7 +187,7 @@ export function renderResponse(payload: VerifiedPayload) {
             reply;
     }
     if (state.freeOnly) reply = "Confirmed free entries only.\n\n" + reply;
-    if (/what time|when.*start/i.test(state.question))
+    if (records.length && /what time|when.*start/i.test(state.question))
       reply = records
         .map(
           (r) =>
@@ -202,6 +208,8 @@ export function renderResponse(payload: VerifiedPayload) {
             (r.sourceUrl ? " [Event details](" + r.sourceUrl + ")" : ""),
         )
         .join("\n\n");
+    if (ctx.otherArea)
+      reply = `I couldn’t find a listing that names ${ctx.otherArea}, so here’s what’s on across the district.\n\n` + reply;
     if (ctx.unsupported)
       reply =
         "I cannot verify that extra requirement from the event pages. I’ve kept your original dates and requirements.";
@@ -304,7 +312,13 @@ export function renderResponse(payload: VerifiedPayload) {
           : r.occurrenceDates?.length
             ? r.occurrenceDates
             : [r.startDate].filter(Boolean),
-        dateText = dates.map(dateLabel).join(" and "),
+        // A long run lists what is coming up, not every date it has had.
+        upcoming = dates.filter((d: any) => d >= londonCalendar().today),
+        dateText =
+          dates.length > 4 && upcoming.length
+            ? upcoming.slice(0, 4).map(dateLabel).join(", ") +
+              (upcoming.length > 4 ? " and later listed dates" : "")
+            : dates.map(dateLabel).join(" and "),
         time = timesForCard({ ...r, dates });
       if (mode === "event-parking" || mode === "event-parking-food")
         reply = sections.parking?.length
@@ -314,7 +328,9 @@ export function renderResponse(payload: VerifiedPayload) {
         const sessions = cleanSessionTimes(r.sessionTimes).filter((s) =>
           dates.includes(s.date),
         );
-        reply = time.start
+        reply = time.end && /\b(?:close|closes|closing|finish|finishes|end|ends|shut|shuts)\b/i.test(state.question)
+          ? `${r.title} is listed until ${time.end}${dateText ? " on " + dateText : ""}.${time.start ? " It opens at " + time.start + "." : ""}`
+          : time.start
           ? `${r.title} starts at ${time.start}${dateText ? " on " + dateText : ""}${r.venue ? ", at " + r.venue : ""}.${time.end ? " It runs until " + time.end + "." : ""}`
           : sessions.length
             ? `${r.title}:\n` +
@@ -326,7 +342,19 @@ export function renderResponse(payload: VerifiedPayload) {
           reply += ` The performance starts at ${fields.performanceStart}.`;
       } else {
         reply = `${r.title} runs on ${dateText || "the published dates"}${time.start ? ", " + time.start + (time.end ? "–" + time.end : "") : ""}${r.venue ? ", at " + r.venue : ""}.${r.priceStatus === "free" ? " Free entry." : ""}`;
-        if (sections.programme?.length)
+        const askedPrice =
+          /\bhow much (?:is|does) (?:it|that|this|entry|admission)\b|\bis (?:it|entry|admission) free\b|\bdo (?:we|i|you) (?:need|have) to pay\b/i.test(
+            state.question,
+          );
+        if (askedPrice && r.priceStatus === "free")
+          reply = `${r.title} is listed as free to enter.`;
+        else if (/how much|price|cost|\bfree\b|\bpay\b|ticket/i.test(state.question) && r.priceStatus !== "free")
+          reply =
+            (r.priceStatus === "paid" && r.priceRaw
+              ? `The listed price is ${r.priceRaw}.`
+              : "I couldn’t confirm the entry price on its event page, so check there before you go.") +
+            "\n\n" + reply;
+        if (sections.programme?.length && !askedPrice)
           reply +=
             "\n\n" +
             programmeConversation(sections.programme, {
@@ -344,9 +372,17 @@ export function renderResponse(payload: VerifiedPayload) {
             "\n\n" +
             (ctx.outing?.party?.children
               ? "If you fancy a break with the kids, "
-              : "If you fancy making an evening of it, ") +
+              : Number(time.start?.slice(0, 2)) >= 17
+              ? "If you fancy making an evening of it, "
+              : "If you’d like a drink while you’re there, ") +
             renderFoodOption(
-              { ...p.fields, name: p.title, sourceUrl: p.sourceUrl },
+              {
+                // Hours sit on the record itself for a freshly checked stop.
+                ...(p as any),
+                ...p.fields,
+                name: p.title,
+                sourceUrl: p.sourceUrl,
+              },
               { needs: ["coffee", "snack"] },
             );
         }

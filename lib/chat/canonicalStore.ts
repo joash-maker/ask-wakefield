@@ -607,6 +607,35 @@ async function events(
   );
   if (s.area === "Wakefield city centre")
     selected = selected.filter(eventInWakefieldCity);
+  // A town, a venue or "any markets?" narrows the list. A town with nothing
+  // listed is said out loud rather than quietly widened.
+  let otherArea: string | null = null;
+  if (s.area && s.area !== "Wakefield city centre") {
+    const town = s.area.toLowerCase();
+    const there = selected.filter((r) =>
+      [r.title, r.venue, r.address].join(" ").toLowerCase().includes(town),
+    );
+    if (there.length) selected = there;
+    else if (selected.length) otherArea = s.area;
+  }
+  if (/\bat\b/i.test(s.question)) {
+    const asked = normal(s.question);
+    const atVenue = selected.filter((r) => {
+      const name = normal(r.venue || "")
+        .replace(/\b(?:the|wakefield)\b/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      return name.length > 5 && (" " + asked + " ").includes(" " + name + " ");
+    });
+    if (atVenue.length) selected = atVenue;
+  }
+  if (
+    /\b(?:any|which|what) (?:christmas |festive )?markets?\b/i.test(s.question) &&
+    !/\bevents?\b/i.test(s.question)
+  ) {
+    const markets = selected.filter(marketCard);
+    if (markets.length) selected = markets;
+  }
   const day = s.weekday ? weekdayInWindow(s.weekday, window) : null;
   const pool = selected;
   if (s.weekday)
@@ -732,7 +761,8 @@ async function events(
         liveMusicToo,
         alsoRunning,
         live,
-        unsupported: /wheelchair|accessible|dogs? friendly|toddlers?/i.test(
+        otherArea,
+        unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(
           s.question,
         ),
       },

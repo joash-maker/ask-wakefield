@@ -190,6 +190,11 @@ export function mergeConversationState(
   if (delta.ages) s.ages = delta.ages;
   if (delta.selectedId) s.selectedId = delta.selectedId;
   if (delta.selectedName) s.selectedName = delta.selectedName;
+  if (delta.clearSelection) {
+    s.selectedId = null;
+    s.selectedName = null;
+    delete s.constraints.eventFocus;
+  }
   if (delta.requirements)
     s.constraints = { ...s.constraints, ...delta.requirements };
   if (delta.planner)

@@ -29,6 +29,7 @@ export interface TimeWindow {
   label: string;
 }
 export interface TurnDelta {
+  clearSelection?: boolean;
   question: string;
   topic?: Topic;
   operation: Operation;

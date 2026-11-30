@@ -156,6 +156,13 @@ function reviewedParking(record: CanonicalRecord) {
     ],
   };
 }
+const londonClock = () =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
 async function eventDetail(s: ConversationState, messages: any[]) {
   const prior =
     s.resultCards.find((r: any) => r.id === s.selectedId) ||
@@ -227,6 +234,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     s.dateRange?.kind === "day" ? s.dateRange.start : stillOn ? today : null;
   if (asked && dates.includes(asked) && (stillOn || selectedDates.includes(asked)))
     selectedDates = [asked];
+  const clockNow = londonClock();
   // Say so first when the published sessions do not include the day asked for.
   const sessions: any[] = record.sessionTimes || [];
   const listed: string[] = [
@@ -234,9 +242,21 @@ async function eventDetail(s: ConversationState, messages: any[]) {
       sessions.length ? sessions.map((x: any) => x.date) : dates,
     ),
   ].sort();
+  // A visit cannot be planned after today's session has ended.
+  const over = (date: string) =>
+    date === today &&
+    sessions.some((x: any) => x.date === date && x.end) &&
+    sessions.every((x: any) => x.date !== date || x.end <= clockNow);
+  const finished = !stillOn && !!detail && !!asked && over(asked);
   const closed =
-    !!detail && !!asked && asked >= today && listed.length > 1 &&
-    !listed.includes(asked);
+    finished ||
+    (!!detail && !!asked && asked >= today && listed.length > 1 &&
+      !listed.includes(asked));
+  // A parking question with no day means the next visit that can still happen.
+  if (!asked && !s.dateRange && s.operation === "parking" && sessions.length) {
+    const next = listed.find((d) => d >= today && !over(d));
+    if (next) selectedDates = [next];
+  }
   if (closed) selectedDates = [];
   const clocks = timesForCard({ ...record, dates: selectedDates });
   record = {
@@ -326,6 +346,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
         selectedName: record.title,
         allRecords: [record, ...oldCards],
         askedDate: asked,
+        finished,
         nextDate: next || null,
         nextStart: session?.start || null,
         nextEnd: session?.end || null,
@@ -663,6 +684,14 @@ async function events(
         dates: [window.start],
         ...timesForCard({ ...r, dates: [window.start] }),
       }));
+  // Today's list leaves out anything whose session has already finished.
+  if (window.kind === "day" && window.start === londonCalendar().today) {
+    const now = londonClock();
+    selected = selected.filter(
+      (r) =>
+        !(r.end && r.start && r.end > r.start && r.end <= now),
+    );
+  }
   // "Live events" means something performed, not an exhibition or a trail.
   const live =
     /\blive (?:events?|shows?|performances?|acts?|entertainment)\b/i.test(

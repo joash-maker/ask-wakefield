@@ -260,7 +260,9 @@ export function renderResponse(payload: VerifiedPayload) {
       session = ctx.nextStart
         ? ", " + ctx.nextStart + (ctx.nextEnd ? "–" + ctx.nextEnd : "")
         : "";
-    reply = `${r.title} isn’t listed as open on ${dateLabel(ctx.askedDate)}.`;
+    reply = ctx.finished
+      ? `${r.title} has finished for today.`
+      : `${r.title} isn’t listed as open on ${dateLabel(ctx.askedDate)}.`;
     reply += ctx.nextDate
       ? ` The next listed opening is ${dateLabel(ctx.nextDate)}${session}.`
       : " I couldn’t find a later opening date on its event page.";

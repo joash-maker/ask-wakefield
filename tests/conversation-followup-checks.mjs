@@ -58,4 +58,13 @@ const cathedral=await ask('Where do I park for the cathedral?',a);
 assert.match(cathedral.reply,/^I haven’t checked parking for the cathedral/);
 // Suggested stops never invent a closing time.
 assert.match((await ask("I'm heading to Tileyard North Christmas Market today")).reply,/Evening Cafe[\s\S]*listed open until 10pm/);
+// After closing time on Sunday there is nothing left to plan for today.
+const Fixed=globalThis.Date,late='2026-12-06T21:00:00Z';
+globalThis.Date=class extends NativeDate{constructor(...a){super(...(a.length?a:[late]));}static now(){return NativeDate.parse(late);}};
+const night=await ask("I'm heading to Tileyard North Christmas Market tonight, any coffee and where do I park?");
+assert.match(night.reply,/^Tileyard North Christmas Market has finished for today\. The next listed opening is Thursday 10 December 2026/);
+assert.doesNotMatch((await ask('Anything happening in Wakefield today?')).reply,/Tileyard North Christmas Market/);
+const undated=await ask('Tileyard Christmas market parking and hot chocolate');
+assert.match(undated.reply,/Thursday 10 December 2026/);assert.doesNotMatch(undated.reply,/has finished/);
+globalThis.Date=Fixed;
 console.log('Conversation follow-ups verified');

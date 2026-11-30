@@ -179,7 +179,10 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     ? await readers.fetchEventDetailContextByUrl(source, name)
     : null;
   if (!detail?.eventDetailCard && !prior)
-    return base([], "event-detail", "selected-event-unverified");
+    return base([], "event-detail", "selected-event-unverified", {
+      recordsReplace: false,
+      failedEvent: name ? { name, url: source || null } : null,
+    });
   let raw = {
     ...(prior ? { ...prior.fields, ...prior } : {}),
     ...(detail?.eventDetailCard || {}),

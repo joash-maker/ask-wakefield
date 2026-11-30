@@ -226,8 +226,16 @@ export function renderResponse(payload: VerifiedPayload) {
     question = "Would you like help with parking or coffee?";
   } else if (/^event-(?:detail|time|parking|parking-food|plan)$/.test(mode)) {
     const r = records.find((r) => r.entityType === "event");
-    if (!r) reply = "I couldn’t refresh that event’s details just now.";
-    else {
+    if (!r) {
+      const failed = ctx.failedEvent;
+      reply = failed
+        ? `I couldn’t load the event page for ${failed.name} just now, so I can’t confirm whether it’s open. Please ask me again in a moment.`
+        : "I couldn’t refresh that event’s details just now.";
+      if (failed?.url) {
+        reply += `\n\n[Event details](${failed.url})`;
+        sources.push({ title: "Event details", url: failed.url });
+      }
+    } else {
       const fields = r.fields,
         sections = fields.sections || {
           programme: [],
@@ -366,7 +374,7 @@ export function renderResponse(payload: VerifiedPayload) {
       if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
     }
     question =
-      mode === "event-parking-food" ? "" : mode === "event-parking"
+      mode === "event-parking-food" || !records.some((r) => r.entityType === "event") ? "" : mode === "event-parking"
         ? "Are you planning another stop nearby?"
         : "Would you like help with parking or booking?";
   } else if (mode === "place-detail" || mode === "place-hours") {

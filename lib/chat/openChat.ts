@@ -57,6 +57,7 @@ const OBVIOUS = new RegExp(
   [
     "\\bwhat(?:[’']s| is) (?:on|happening)\\b",
     "\\bparking\\b",
+    "\\b(?:any|what) (?:other )?(?:markets?|events?)\\b.*\\b(?:today|tonight|tomorrow|week|weekend)\\b",
     "\\b(?:is|are) (?:it|that|this|they|the (?:\\w+ ){0,4}(?:market|event|fair)) (?:still )?(?:on|open|going ahead|happening|running|cancell?ed)(?: (?:today|tonight|tomorrow))?[?!. ]*$",
     "\\b(?:has|have) .{0,40}\\bbeen cancell?ed\\b",
     "\\bstill (?:on|open|going ahead|happening)(?: (?:today|tonight|tomorrow))?[?!. ]*$",

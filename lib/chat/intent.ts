@@ -442,6 +442,19 @@ export async function extractIntentAndDelta(
     if (!range && !weekday && !previous.dateRange)
       delta.dateRange = eventWeekWindow("this week");
   }
+  // A new question about a whole week or weekend leaves "tonight" behind.
+  if (
+    broad &&
+    range &&
+    range.kind !== "day" &&
+    !namedMarket &&
+    !namedEvent &&
+    !needs.length &&
+    !/\b(?:morning|afternoon|evening|tonight|night|after work)\b/i.test(q)
+  ) {
+    delta.timeWindow = null;
+    if (!music) delta.anyCategory = true;
+  }
   // Widening from the city to the district needs a fresh search too.
   if (
     delta.area === null &&

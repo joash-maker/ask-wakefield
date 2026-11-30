@@ -586,12 +586,15 @@ async function events(
   if (s.area === "Wakefield city centre")
     raw = raw.filter(eventInWakefieldCity);
   raw = (reconcileWeekCards as any)(raw, window);
-  raw = selectWeekCards(raw, window);
+  const prefer = /\bmarkets?\b/i.test(s.question)
+    ? (card: any) => /\b(?:market|fair)\b/i.test(card.title || "")
+    : undefined;
+  raw = selectWeekCards(raw, window, new Date(), prefer);
   raw = await readers.verifyWeeklySessionCards(raw, window);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
   if (s.freeOnly || s.paidOnly || /price|cost|how much/i.test(s.question))
     raw = await readers.refreshEventCardsForPriceV16(raw);
-  raw = selectWeekCards(raw, window);
+  raw = selectWeekCards(raw, window, new Date(), prefer);
   const records = mergeCanonicalRecords(raw.map((r) => canonicalise(r)));
   let selected = records.filter(
     (r) =>

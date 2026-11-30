@@ -35,6 +35,14 @@ for(const q of ['Yes please','Would you like parking and coffee ideas for Thursd
  const b=await ask('Is it still on?',a);
  assert.match(b.reply,/^Yes, Tileyard North Christmas Market is listed for Thursday 3 December 2026, 16:00–22:00\. I can’t confirm last-minute changes/,q);
 }
+// "Tonight" must not narrow a later question about the whole week.
+assert.equal(first.state.timeWindow?.label,'evening');
+const planned=await ask('Yes please',first);
+for(const from of [first,planned]){
+ const week=await ask('Any other markets or events happening in and around Wakefield today and this week?',from);
+ assert.equal(week.state.timeWindow,null);assert.equal(week.state.selectedName,null);
+ assert.match(week.reply,/This week runs from Monday 30 November 2026/);assert.match(week.reply,/Tileyard North Christmas Market/);
+}
 now='2026-12-03T11:30:00Z';
 const open=await ask('Is the Tileyard North Christmas Market still on?');
 assert.match(open.reply,/^Yes, .+ is listed for today, Thursday 3 December 2026, 16:00–22:00\./);

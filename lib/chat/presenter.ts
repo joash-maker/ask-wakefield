@@ -133,7 +133,14 @@ export function renderResponse(payload: VerifiedPayload) {
                 from: dayInRange(state),
               }
             : state.dateRange,
-          { musicOnly: state.includeCategories.includes("music") },
+          {
+            musicOnly: state.includeCategories.includes("music"),
+            brief:
+              state.operation !== "more" &&
+              !/\b(?:show all|full list|whole list|the rest|everything)\b/i.test(
+                state.question,
+              ),
+          },
         )
       : "What day would you like to go?";
     if (!records.length && (state.weekday || ctx.nextMatch))

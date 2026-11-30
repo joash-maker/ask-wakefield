@@ -23,6 +23,7 @@ import {
 } from "../events/council-seasonal.js";
 import {
   selectWeekCards,
+  marketCard,
   reconcileWeekCards,
   weekdayInWindow,
   eventInWakefieldCity,
@@ -587,9 +588,11 @@ async function events(
   if (s.area === "Wakefield city centre")
     raw = raw.filter(eventInWakefieldCity);
   raw = (reconcileWeekCards as any)(raw, window);
-  const prefer = /\bmarkets?\b/i.test(s.question)
-    ? (card: any) => /\b(?:market|fair)\b/i.test(card.title || "")
-    : undefined;
+  // Keep what was asked for inside the ten-card limit. Markets are the
+  // seasonal draw, so a general look at a day or week keeps them too.
+  const prefer = s.includeCategories.includes("music")
+    ? musicEventCard
+    : marketCard;
   raw = selectWeekCards(raw, window, new Date(), prefer);
   raw = await readers.verifyWeeklySessionCards(raw, window);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);

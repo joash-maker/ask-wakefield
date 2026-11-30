@@ -17,7 +17,7 @@ export const REDIRECT =
 
 export const OPEN_PROMPT = `You are Ask Wakefield, a friendly local assistant for the Wakefield district. Visitors may word things however they like.
 Decide which of these the latest message is.
-1. It needs facts about places, events, businesses, parking, transport, opening hours, prices or council services in or around the Wakefield district, or it continues a conversation about those. Reply with exactly LOCAL and nothing else. When unsure between this and another choice, reply LOCAL.
+1. It needs facts about places, events, businesses, parking, transport, opening hours, prices or council services in or around the Wakefield district, or it continues a conversation about those. Whether something is on, open or cancelled is always this choice. Reply with exactly LOCAL and nothing else. When unsure between this and another choice, reply LOCAL.
 2. It is help around a visit or a day out, such as what to wear, ideas for a date or family day, wording an invitation to a friend, what you can do, a greeting or thanks. Answer it directly and briefly.
 3. Someone may be in danger or thinking about harming themselves. Respond with care, tell them to call 999 in an emergency, and give Samaritans on 116 123.
 4. Anything else, such as homework, coding, general trivia, sums, recipes, politics, or health, legal or money questions unrelated to a visit. Also anything harmful, illegal, sexual or hateful. Reply with exactly REDIRECT and nothing else.
@@ -57,6 +57,9 @@ const OBVIOUS = new RegExp(
   [
     "\\bwhat(?:[’']s| is) (?:on|happening)\\b",
     "\\bparking\\b",
+    "\\b(?:is|are) (?:it|that|this|they|the (?:\\w+ ){0,4}(?:market|event|fair)) (?:still )?(?:on|open|going ahead|happening|running|cancell?ed)(?: (?:today|tonight|tomorrow))?[?!. ]*$",
+    "\\b(?:has|have) .{0,40}\\bbeen cancell?ed\\b",
+    "\\bstill (?:on|open|going ahead|happening)(?: (?:today|tonight|tomorrow))?[?!. ]*$",
     `^(?:(?:and|so) )?(?:(?:what|how) about )?(?:on )?${DAY}[?!. ]*$`,
     "^(?:(?:and|so) )?where else\\b",
     "^(?:any )?(?:live (?:music|bands?)|gigs?)[?!. ]*$",
@@ -66,6 +69,14 @@ const OBVIOUS = new RegExp(
   ].join("|"),
   "i",
 );
+export const acceptsOffer = (question: string) =>
+  /^(?:yes(?: please)?|yeah(?: please)?|go on(?: then)?|please do|would you like parking and coffee ideas for .+)[?!. ]*$/i.test(
+    question.trim(),
+  );
+export const asksStillOn = (question: string) =>
+  /\b(?:is|are) (?:it|that|this|they|the (?:\w+ ){0,4}(?:market|event|fair)) (?:still )?(?:on|open|going ahead|happening|running|cancell?ed)(?=(?: (?:today|tonight|tomorrow|this (?:evening|week|weekend)|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day))?[?!. ]*$)|\b(?:has|have) (?:it|that|this|the (?:\w+ ){0,4}(?:market|event|fair)) been cancell?ed\b|\bstill (?:on|going ahead|happening)\b/i.test(
+    question,
+  );
 export const obviouslyLocal = (question: string) =>
   OBVIOUS.test(question.trim());
 
@@ -81,6 +92,7 @@ export async function openAnswer(
   if (
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
+    (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
     (!lost && obviouslyLocal(question))
   )
     return null;

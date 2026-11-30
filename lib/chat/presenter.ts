@@ -1,5 +1,6 @@
 import type { VerifiedPayload, CanonicalRecord } from "./types.ts";
 import { dateLabel, formatWeekCards } from "../event-week-window.js";
+import { londonCalendar } from "../event-request-policy.js";
 import { timesForCard, cleanSessionTimes } from "../event-session-times.js";
 import {
   programmeConversation,
@@ -189,6 +190,40 @@ export function renderResponse(payload: VerifiedPayload) {
           ? "Would you like a closer look at one of these events?"
           : "Would you like to try another date or type of activity?"
         : "Is there a particular day or type of event you’re after?";
+  } else if (mode === "event-closed") {
+    const r = records[0],
+      session = ctx.nextStart
+        ? ", " + ctx.nextStart + (ctx.nextEnd ? "–" + ctx.nextEnd : "")
+        : "";
+    reply = `${r.title} isn’t listed as open on ${dateLabel(ctx.askedDate)}.`;
+    reply += ctx.nextDate
+      ? ` The next listed opening is ${dateLabel(ctx.nextDate)}${session}.`
+      : " I couldn’t find a later opening date on its event page.";
+    if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
+    question = ctx.nextDate
+      ? `Would you like parking and coffee ideas for ${dateLabel(ctx.nextDate)}?`
+      : "Would you like another idea for that day?";
+  } else if (mode === "event-still-on") {
+    const r = records.find((r) => r.entityType === "event")!,
+      date = r.dates![0],
+      time = timesForCard(r),
+      clock = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/London",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date()),
+      isToday = date === londonCalendar().today,
+      hours = time.start
+        ? `, ${time.start}${time.end ? "–" + time.end : ""}`
+        : "";
+    reply =
+      isToday && time.end && clock >= time.end
+        ? `${r.title} was listed until ${time.end} today, so it has finished.`
+        : `Yes, ${r.title} is listed for ${isToday ? "today, " : ""}${dateLabel(date)}${hours}.`;
+    reply += " I can’t confirm last-minute changes, so check the event page before you set off.";
+    if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
+    question = "Would you like help with parking or coffee?";
   } else if (/^event-(?:detail|time|parking|parking-food|plan)$/.test(mode)) {
     const r = records.find((r) => r.entityType === "event");
     if (!r) reply = "I couldn’t refresh that event’s details just now.";

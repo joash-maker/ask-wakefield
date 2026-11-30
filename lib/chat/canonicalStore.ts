@@ -15,6 +15,7 @@ import type {
   Retrieval,
 } from "./types.ts";
 import * as readers from "./providers/sourceReaders.js";
+import { asksStillOn } from "./openChat.ts";
 import { loadCatalogueWeek } from "../events/catalogue.js";
 import {
   fetchCouncilSeasonalContext,
@@ -215,8 +216,23 @@ async function eventDetail(s: ConversationState, messages: any[]) {
           );
   }
   // "Tonight" at a named event means that date, even on first mention.
-  const asked = s.dateRange?.kind === "day" ? s.dateRange.start : null;
-  if (asked && selectedDates.includes(asked)) selectedDates = [asked];
+  const today = londonCalendar().today;
+  const stillOn = asksStillOn(s.question);
+  const asked =
+    s.dateRange?.kind === "day" ? s.dateRange.start : stillOn ? today : null;
+  if (asked && dates.includes(asked) && (stillOn || selectedDates.includes(asked)))
+    selectedDates = [asked];
+  // Say so first when the published sessions do not include the day asked for.
+  const sessions: any[] = record.sessionTimes || [];
+  const listed: string[] = [
+    ...new Set<string>(
+      sessions.length ? sessions.map((x: any) => x.date) : dates,
+    ),
+  ].sort();
+  const closed =
+    !!detail && !!asked && asked >= today && listed.length > 1 &&
+    !listed.includes(asked);
+  if (closed) selectedDates = [];
   const clocks = timesForCard({ ...record, dates: selectedDates });
   record = {
     ...record,
@@ -293,6 +309,26 @@ async function eventDetail(s: ConversationState, messages: any[]) {
   const oldCards = s.resultCards.filter(
     (c: any) => c.entityType === "event" && c.id !== record.id,
   );
+  if (closed) {
+    const next = listed.find((d) => d > asked!);
+    const session = sessions.find((x: any) => x.date === next);
+    return {
+      ...base([record], "event-closed", "named-market-v1", {
+        // Remembered so that a plain "yes" can take up the offer below.
+        eventFocus: { ...previous.constraints.eventFocus, offerDate: next },
+        outing,
+        selectedId: record.id,
+        selectedName: record.title,
+        allRecords: [record, ...oldCards],
+        askedDate: asked,
+        nextDate: next || null,
+        nextStart: session?.start || null,
+        nextEnd: session?.end || null,
+        lastIntent: "events.filter_existing",
+      }),
+      candidateIds: [record.id],
+    };
+  }
   const reviewed = reviewedParking(record);
   if (reviewed) {
     record.fields.sections = {
@@ -314,7 +350,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
   return {
     ...base(
       [record, ...picks],
-      s.operation === "parking"
+      stillOn && detail && asked && listed.includes(asked)
+        ? "event-still-on"
+        : s.operation === "parking"
         ? "event-parking"
         : s.operation === "hours"
           ? "event-time"
@@ -417,6 +455,7 @@ async function events(
     });
   if (s.selectedId || s.selectedName) {
     const detail = await eventDetail(s, messages);
+    if (detail.mode === "event-closed") return detail;
     if (s.operation === "parking" && /\b(?:coffee|caf[eé]s?|hot chocolate|hot drinks?)\b/i.test(s.question)) {
       const event = detail.records.find((r) => r.entityType === "event");
       if (event && detail.context) {

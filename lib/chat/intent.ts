@@ -1,3 +1,4 @@
+import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
 import { eventWeekWindow } from "../event-week-window.js";
 import { isLeisureDiscovery, londonCalendar } from "../event-request-policy.js";
@@ -46,6 +47,29 @@ export async function extractIntentAndDelta(
     /^(?:thanks(?: a lot)?|thank you(?: very much)?|cheers|great|lovely|brilliant|ok(?:ay)?|sounds good)[!.\s]*$/i.test(
       q,
     );
+  // Taking up the offer made after a closed day.
+  const offered = previous.constraints.eventFocus?.offerDate;
+  if (offered && acceptsOffer(q))
+    return {
+      question: "Parking and coffee",
+      topic: "events",
+      operation: "parking",
+      selectedId: previous.selectedId || undefined,
+      selectedName: previous.selectedName || undefined,
+      dateRange: {
+        kind: "day",
+        start: offered,
+        end: offered,
+        from: offered,
+        today: cal.today,
+      },
+      weekday: new Intl.DateTimeFormat("en-GB", {
+        weekday: "long",
+        timeZone: "Europe/London",
+      })
+        .format(new Date(offered + "T12:00:00Z"))
+        .toLowerCase(),
+    };
   if (
     /^yes(?: please)?[!.\s]*$/i.test(q) &&
     previous.dateRange?.kind === "this-week" &&
@@ -375,6 +399,20 @@ export async function extractIntentAndDelta(
     delta.selectedId = previous.selectedId;
     delta.selectedName = previous.selectedName || undefined;
   }
+  // Parking for the event already being discussed, even with a new day.
+  if (
+    asksParking &&
+    !namedMarket &&
+    !namedEvent &&
+    previous.constraints.eventFocus?.offerDate &&
+    previous.selectedName
+  ) {
+    delta.topic = "events";
+    delta.newTopic = false;
+    delta.selectedId = previous.selectedId || undefined;
+    delta.selectedName = previous.selectedName;
+    delta.operation = "parking";
+  }
   if (namedEvent && /what time|when.*(?:start|begin|finish|close)|hours/i.test(q)) delta.operation = "hours";
   // "What's happening in the heart of Wakefield?" is a fresh, broad look at the
   // city. Search again rather than filtering an earlier shortlist, keep any
@@ -544,6 +582,24 @@ export async function extractIntentAndDelta(
   ) {
     delta.topic = "events";
     delta.requirements = { ...delta.requirements, missingPriorList: true };
+  }
+  // "Is it still on?" is about the chosen event, even straight after food talk.
+  // "Is it open?" may mean a café just mentioned, so only the event wording counts.
+  if (
+    asksStillOn(q) &&
+    !/\bis (?:it|that|this) (?:still )?open\b/i.test(q) &&
+    !namedEvent &&
+    !namedMarket &&
+    previous.constraints.eventFocus &&
+    previous.selectedName
+  ) {
+    delta.topic = "events";
+    delta.newTopic = false;
+    delta.selectedId = previous.selectedId || undefined;
+    delta.selectedName = previous.selectedName;
+    delta.operation = "detail";
+    delete delta.planner;
+    delete delta.needs;
   }
   return delta;
 }

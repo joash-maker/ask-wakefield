@@ -178,6 +178,14 @@ export function renderResponse(payload: VerifiedPayload) {
     if (!records.length && state.family)
       reply =
         "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+    if (ctx.live && state.dateRange) {
+      const when = dateLabel(
+        state.weekday ? dayInRange(state) : state.dateRange.start,
+      );
+      if (!records.length)
+        reply = `I haven’t found a live performance listed for ${when} in the listings I checked.`;
+      else reply = "Here are the live performances I found.\n\n" + reply;
+    }
     const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
     if (running.length) {
       const block =

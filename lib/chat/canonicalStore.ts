@@ -26,6 +26,7 @@ import {
   reconcileWeekCards,
   weekdayInWindow,
   eventInWakefieldCity,
+  musicEventCard,
 } from "../event-week-window.js";
 import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
@@ -630,7 +631,18 @@ async function events(
         dates: [window.start],
         ...timesForCard({ ...r, dates: [window.start] }),
       }));
+  // "Live events" means something performed, not an exhibition or a trail.
+  const live =
+    /\blive (?:events?|shows?|performances?|acts?|entertainment)\b/i.test(
+      s.question,
+    );
+  const performed = (r: CanonicalRecord) =>
+    musicEventCard({ ...r.fields, ...r }) ||
+    /\b(?:live|comedy|theatre|panto(?:mime)?|shows?|performances?|gigs?|concerts?|recitals?)\b/i.test(
+      [r.title, ...r.categories].join(" "),
+    );
   const matches = (r: CanonicalRecord) =>
+    (!live || performed(r)) &&
     (!s.timeWindow || fitsTimeWindow(r, s.timeWindow)) &&
     (!s.freeOnly || r.priceStatus === "free") &&
     (!s.paidOnly || ["paid", "variable"].includes(r.priceStatus || "")) &&
@@ -716,6 +728,7 @@ async function events(
         nextMatch,
         liveMusicToo,
         alsoRunning,
+        live,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?/i.test(
           s.question,
         ),

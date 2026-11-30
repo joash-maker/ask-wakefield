@@ -6,7 +6,7 @@ import {
   programmeConversation,
   parkingConversation,
 } from "../event-conversation-voice.js";
-import { renderFoodOption } from "../outing-food.js";
+import { renderFoodOption, sourceKey } from "../outing-food.js";
 import { clockLabel } from "../outing-places.js";
 const link = (r: CanonicalRecord) =>
   r.sourceUrl ? `[${r.title}](${r.sourceUrl})` : r.title;
@@ -46,6 +46,29 @@ function guidanceText(r: CanonicalRecord) {
     /\[([^\]]+)\]\((https?:[^)]+)\)/g,
     (_, label, url) => (allowed.has(url) ? `[${label}](${url})` : label),
   );
+}
+// The same line twice looks like a mistake. Two branches get their street
+// added, and a second listing for the same address is dropped.
+function distinctSources(sources: any[], records: CanonicalRecord[]) {
+  const unique = [
+    ...new Map(
+      sources.filter((s) => s.url).map((s) => [sourceKey(s.url), s]),
+    ).values(),
+  ];
+  const street = (s: any) =>
+    records
+      .find((r) => r.sourceUrl && sourceKey(r.sourceUrl) === sourceKey(s.url))
+      ?.address?.split(",")[0]
+      ?.trim() || "";
+  const seen = new Set<string>();
+  return unique.flatMap((s) => {
+    if (unique.filter((o) => o.title === s.title).length < 2) return [s];
+    const at = street(s),
+      key = s.title + "|" + at;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [at ? { ...s, title: `${s.title} (${at})` } : s];
+  });
 }
 export function renderResponse(payload: VerifiedPayload) {
   const { retrieval, state } = payload,
@@ -604,9 +627,7 @@ export function renderResponse(payload: VerifiedPayload) {
   const followups = question ? [question] : [];
   return {
     reply,
-    sources: [
-      ...new Map(sources.filter((s) => s.url).map((s) => [s.url, s])).values(),
-    ].slice(0, 8),
+    sources: distinctSources(sources, records).slice(0, 8),
     followups,
     live: !["guidance", "ack", "clarify", "clarify-events"].includes(mode),
     verification: retrieval.provenance,

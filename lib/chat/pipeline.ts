@@ -8,6 +8,7 @@ import { queryAndFilterCanonicalRecords } from "./canonicalStore.ts";
 import { verifyAndRenderResponse } from "./verifier.ts";
 import { composeResponse } from "./composer.ts";
 import { openAnswer } from "./openChat.ts";
+import { topicListingAnswer } from "./topicSearch.ts";
 export async function runChatPipeline(messages: any[], previous: any = null) {
   const question =
     messages.filter((m) => m.role === "user").at(-1)?.content || "";
@@ -51,6 +52,8 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     retrieval.mode === "clarify-events" &&
     !/\b(?:today|tonight|tomorrow|this|next|weekend|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+(?:dec|jan|feb|nov))\b/i.test(question);
   if (retrieval.mode === "clarify" || undatedEvents) {
+    const topic = await topicListingAnswer(question);
+    if (topic) return { ...topic, state };
     const lost = await openAnswer(messages, state, {
       lost: !undatedEvents,
       undated: undatedEvents,

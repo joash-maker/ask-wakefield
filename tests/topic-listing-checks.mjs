@@ -1,0 +1,22 @@
+// A topic question finds the matching live listing before any "can't confirm" fallback.
+import assert from "node:assert/strict";
+const NativeDate = Date, now = "2026-12-05T15:05:00Z";
+globalThis.Date = class extends NativeDate { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return NativeDate.parse(now); } };
+Object.assign(process.env, { ANTHROPIC_API_KEY: "t", AI_OPEN_CHAT_ENABLED: "true", AW_EVENT_CATALOGUE_ENABLED: "false" });
+const listing = `<html><body><h3><a href="https://experiencewakefield.co.uk/event/family-workshop-festive-lantern-making/">Family Workshop: Festive Lantern Making</a></h3><div>Calendar Sun 06 Dec 2026 - Wed 23 Dec 2026</div><div>11:00 - 15:45</div><div>Map pin The Hepworth Wakefield</div><span>Free</span></body></html>`;
+globalThis.fetch = async (u, o) => {
+  u = String(u);
+  if (u.includes("anthropic.com")) return new Response(JSON.stringify({ content: [{ type: "text", text: "LOCAL" }] }));
+  if (u === "https://experiencewakefield.co.uk/whats-on/") return new Response(listing);
+  return new Response("no", { status: 404 });
+};
+console.info = console.warn = console.error = () => {};
+const { default: handler } = await import("../api/chat.js");
+const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+await handler({ method: "POST", headers: { "x-forwarded-for": "t1" }, socket: {}, body: { messages: [{ role: "user", content: "Lantern making in Wakefield?" }] } }, res);
+assert.equal(res.body.verification, "topic-listing-v1", res.body.reply);
+assert.match(res.body.reply, /Festive Lantern Making at The Hepworth Wakefield/);
+assert.match(res.body.reply, /6 December to .*23 December, 11:00 to 15:45/);
+assert.match(res.body.reply, /check the venue/i);
+assert.ok(res.body.sources[0].url.includes("festive-lantern-making"));
+console.log("PASS topic listing");

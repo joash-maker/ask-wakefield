@@ -1,0 +1,707 @@
+import type { VerifiedPayload, CanonicalRecord } from "./types.ts";
+import { dateLabel, formatWeekCards } from "../event-week-window.js";
+import { londonCalendar } from "../event-request-policy.js";
+import { timesForCard, cleanSessionTimes } from "../event-session-times.js";
+import {
+  programmeConversation,
+  parkingConversation,
+} from "../event-conversation-voice.js";
+import { renderFoodOption, sourceKey } from "../outing-food.js";
+import { clockLabel } from "../outing-places.js";
+const link = (r: CanonicalRecord) =>
+  r.sourceUrl ? `[${r.title}](${r.sourceUrl})` : r.title;
+const minute = (v: any) =>
+  typeof v === "number"
+    ? v
+    : typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v)
+      ? +v.split(":")[0] * 60 + +v.split(":")[1]
+      : NaN;
+function clean(text: string) {
+  return text
+    .replace(
+      /These are indoor ideas rather than confirmed sessions for your visit\.\s*/gi,
+      "",
+    )
+    .replace(/These listings come from collected source pages[^\n]*/gi, "")
+    .replace(/This is a partial district calendar\.?/gi, "")
+    .replace(
+      /a named coffee-shop record in the local directory/gi,
+      "a coffee shop",
+    )
+    .replace(/local directory/gi, "local listings")
+    .replace(/confirmed sessions/gi, "dated activities")
+    .replace(/collected source pages/gi, "event pages")
+    .replace(/partial district calendar/gi, "shortlist")
+    .replace(/Here are some more checked listings/gi, "Some more options")
+    .replace(/Here are some checked listings/gi, "A few options")
+    .replace(/—/g, ",")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+function guidanceText(r: CanonicalRecord) {
+  const allowed = new Set(
+    ((r.evidence.sourceList as any[]) || []).map((s) => s.url),
+  );
+  return String(r.fields.content || "").replace(
+    /\[([^\]]+)\]\((https?:[^)]+)\)/g,
+    (_, label, url) => (allowed.has(url) ? `[${label}](${url})` : label),
+  );
+}
+// The same line twice looks like a mistake. Two branches get their street
+// added, and a second listing for the same address is dropped.
+function distinctSources(sources: any[], records: CanonicalRecord[]) {
+  const unique = [
+    ...new Map(
+      sources.filter((s) => s.url).map((s) => [sourceKey(s.url), s]),
+    ).values(),
+  ];
+  const street = (s: any) =>
+    records
+      .find((r) => r.sourceUrl && sourceKey(r.sourceUrl) === sourceKey(s.url))
+      ?.address?.split(",")[0]
+      ?.trim() || "";
+  const seen = new Set<string>();
+  return unique.flatMap((s) => {
+    if (unique.filter((o) => o.title === s.title).length < 2) return [s];
+    const at = street(s),
+      key = s.title + "|" + at;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [at ? { ...s, title: `${s.title} (${at})` } : s];
+  });
+}
+export function renderResponse(payload: VerifiedPayload) {
+  const { retrieval, state } = payload,
+    ctx = retrieval.context || {};
+  const { records } = payload;
+  let reply = "",
+    question = "";
+  const mode = retrieval.mode;
+  const sourceRecords = records;
+  const sources = sourceRecords.flatMap((r) =>
+    r.entityType === "guidance"
+      ? (r.evidence.sourceList as any[]) || []
+      : r.sourceUrl
+        ? [
+            {
+              title:
+                r.sourceTitle ||
+                r.title +
+                  ((r.entityType === "place" && !r.fields.reviewed) ||
+                  r.fields.sourceKind === "branch-listing"
+                    ? " - branch listing"
+                    : r.fields.reviewed && !r.evidence.factSourceUrl
+                      ? " - reviewed business announcement"
+                      : r.entityType === "place"
+                        ? " - venue listing"
+                        : " - official event page"),
+              url: r.sourceUrl,
+            },
+            ...(r.evidence.factSourceUrl
+              ? [
+                  {
+                    title:
+                      r.title +
+                      (r.fields.reviewed
+                        ? " - reviewed business announcement"
+                        : " - branch listing"),
+                    url: r.evidence.factSourceUrl,
+                  },
+                ]
+              : []),
+            ...(r.evidence.menuSourceUrl
+              ? [
+                  {
+                    title: r.title + " - published drink menu",
+                    url: r.evidence.menuSourceUrl,
+                  },
+                ]
+              : []),
+          ]
+        : [],
+  );
+  if (mode === "ack") {
+    reply = /thanks|thank you|cheers/i.test(state.question)
+      ? "You’re welcome."
+      : "Sounds good.";
+    question = state.constraints.outing
+      ? "Would you like help with another part of your outing?"
+      : "Anything else you’d like to know?";
+  } else if (mode === "station-choice") {
+    reply = "Do you mean Wakefield Westgate or Wakefield Kirkgate?";
+  } else if (mode === "event-choice") {
+    const venue = state.question.match(
+      /\b(?:for|near|at|by) (the (?:cathedral|hepworth|theatre|museum|art house|library|station|trinity walk|ridings))\b/i,
+    )?.[1];
+    reply =
+      (venue
+        ? `I haven’t checked parking for ${venue.toLowerCase()} yet. If you’re going to an event, tell me which one and I’ll look at its parking advice. `
+        : "") + "Which event are you heading to?";
+  } else if (mode === "destination") {
+    reply = "Where are you heading?";
+  } else if (mode === "no-prior-list") {
+    reply =
+      "I no longer have the verified event list from that chat. Please ask for the events again so I can filter the right list.";
+    question = "What dates would you like me to check?";
+  } else if (mode === "half-term") {
+    reply =
+      "Which dates would you like to plan for? School half-term dates vary. Tell me the dates and the children’s ages so I can check local events.";
+  } else if (mode === "guidance" && records[0]) {
+    reply = guidanceText(records[0]);
+    question = "Would you like help with the next step?";
+  } else if (mode === "event-list") {
+    reply = state.dateRange
+      ? formatWeekCards(
+          records.map((r) => ({ ...r.fields, ...r })),
+          state.weekday
+            ? {
+                ...state.dateRange,
+                kind: "day",
+                start: dayInRange(state),
+                end: dayInRange(state),
+                from: dayInRange(state),
+              }
+            : state.dateRange,
+          {
+            musicOnly: state.includeCategories.includes("music"),
+            brief:
+              state.operation !== "more" &&
+              !/\b(?:show all|full list|whole list|the rest|everything)\b/i.test(
+                state.question,
+              ),
+          },
+        )
+      : "What day would you like to go?";
+    if (!records.length && (state.weekday || ctx.nextMatch))
+      reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
+    if (state.area === "Wakefield city centre") {
+      const day = state.weekday ? dateLabel(dayInRange(state)) : null;
+      // One heading: fold the city into the date line when the list has one.
+      reply =
+        day && reply.startsWith("For " + day + ":")
+          ? "For Wakefield city on " + reply.slice(4)
+          : (day
+              ? "For Wakefield city on " + day + ":"
+              : "Here’s what I found in Wakefield city centre.") +
+            "\n\n" +
+            reply;
+    }
+    if (state.freeOnly) reply = "Confirmed free entries only.\n\n" + reply;
+    if (records.length && /what time|when.*start/i.test(state.question))
+      reply = records
+        .map(
+          (r) =>
+            r.title +
+            " starts at " +
+            (timesForCard({ ...r, dates: r.dates }).start ||
+              "an unverified time") +
+            (r.fields.performanceStart
+              ? ", performance at " + r.fields.performanceStart
+              : "") +
+            (timesForCard({ ...r, dates: r.dates }).end
+              ? " (" +
+                timesForCard({ ...r, dates: r.dates }).start +
+                "–" +
+                timesForCard({ ...r, dates: r.dates }).end +
+                ")"
+              : "") +
+            (r.sourceUrl ? " [Event details](" + r.sourceUrl + ")" : ""),
+        )
+        .join("\n\n");
+    if (ctx.otherArea)
+      reply = `I couldn’t find a listing that names ${ctx.otherArea}, so here’s what’s on across the district.\n\n` + reply;
+    if (ctx.unsupported)
+      reply =
+        "I cannot verify that extra requirement from the event pages. I’ve kept your original dates and requirements.";
+    if (!records.length && state.family)
+      reply =
+        "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+    if (ctx.live && state.dateRange) {
+      const when = dateLabel(
+        state.weekday ? dayInRange(state) : state.dateRange.start,
+      );
+      if (!records.length)
+        reply = `I haven’t found a live performance listed for ${when} in the listings I checked.`;
+      else reply = "Here are the live performances I found.\n\n" + reply;
+    }
+    const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
+    if (running.length) {
+      const block =
+        "\n\nAlso running at the moment\nI haven’t confirmed today’s opening for these, so check before you go.\n\n" +
+        running
+          .map(
+            (e: any) =>
+              `${e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
+          )
+          .join("\n\n");
+      const note = "\n\nThis is a shortlist";
+      reply = reply.includes(note)
+        ? reply.replace(note, () => block + note)
+        : reply + block;
+      if ((state.dateRange?.start || "") !== londonCalendar().today)
+        reply = reply.replace("today’s opening", "that day’s opening");
+      for (const e of running)
+        sources.push({ title: e.title + " - official event page", url: e.url });
+    }
+    for (const m of ctx.unsupported ? [] : ctx.liveMusicToo || []) {
+      reply += `\n\n[${m.title}](${m.url}) advertises live music${m.start && m.end ? " and is listed " + m.start + "–" + m.end : ""} that day. I haven’t confirmed which acts play or when.`;
+      sources.push({ title: m.title + " - official event page", url: m.url });
+    }
+    if (ctx.nextMatch && !ctx.unsupported && !state.family)
+      reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
+    question =
+      state.weekday || state.timeWindow
+        ? records.length
+          ? "Would you like a closer look at one of these events?"
+          : "Would you like to try another date or type of activity?"
+        : "Is there a particular day or type of event you’re after?";
+  } else if (mode === "event-closed") {
+    const r = records[0],
+      session = ctx.nextStart
+        ? ", " + ctx.nextStart + (ctx.nextEnd ? "–" + ctx.nextEnd : "")
+        : "";
+    reply = ctx.finished
+      ? `${r.title} has finished for today.`
+      : `${r.title} isn’t listed as open on ${dateLabel(ctx.askedDate)}.`;
+    reply += ctx.nextDate
+      ? ` The next listed opening is ${dateLabel(ctx.nextDate)}${session}.`
+      : " I couldn’t find a later opening date on its event page.";
+    if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
+    question = ctx.nextDate
+      ? `Would you like parking and coffee ideas for ${dateLabel(ctx.nextDate)}?`
+      : "Would you like another idea for that day?";
+  } else if (mode === "event-still-on") {
+    const r = records.find((r) => r.entityType === "event")!,
+      date = r.dates![0],
+      time = timesForCard(r),
+      clock = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/London",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date()),
+      isToday = date === londonCalendar().today,
+      hours = time.start
+        ? `, ${time.start}${time.end ? "–" + time.end : ""}`
+        : "";
+    reply =
+      isToday && time.end && clock >= time.end
+        ? `${r.title} was listed until ${time.end} today, so it has finished.`
+        : `Yes, ${r.title} is listed for ${isToday ? "today, " : ""}${dateLabel(date)}${hours}.`;
+    reply += " I can’t confirm last-minute changes, so check the event page before you set off.";
+    if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
+    question = "Would you like help with parking or coffee?";
+  } else if (/^event-(?:detail|time|parking|parking-food|plan)$/.test(mode)) {
+    const r = records.find((r) => r.entityType === "event");
+    if (!r) {
+      const failed = ctx.failedEvent;
+      reply = failed
+        ? `I couldn’t load the event page for ${failed.name} just now, so I can’t confirm whether it’s open. Please ask me again in a moment.`
+        : "I couldn’t refresh that event’s details just now.";
+      if (failed?.url) {
+        reply += `\n\n[Event details](${failed.url})`;
+        sources.push({ title: "Event details", url: failed.url });
+      }
+    } else {
+      const fields = r.fields,
+        sections = fields.sections || {
+          programme: [],
+          parking: [],
+          parkingLinks: [],
+        },
+        dates = r.dates?.length
+          ? r.dates
+          : r.occurrenceDates?.length
+            ? r.occurrenceDates
+            : [r.startDate].filter(Boolean),
+        // A long run lists what is coming up, not every date it has had.
+        upcoming = dates.filter((d: any) => d >= londonCalendar().today),
+        dateText =
+          dates.length > 4 && upcoming.length
+            ? upcoming.slice(0, 4).map(dateLabel).join(", ") +
+              (upcoming.length > 4 ? " and later listed dates" : "")
+            : dates.map(dateLabel).join(" and "),
+        time = timesForCard({ ...r, dates });
+      if (mode === "event-parking" || mode === "event-parking-food")
+        reply = sections.parking?.length
+          ? parkingConversation(r.title, sections.parking)
+          : `I still have ${r.title}${r.venue ? " at " + r.venue : ""}, but I couldn’t confirm a suitable car park from its event page.`;
+      else if (mode === "event-time") {
+        const sessions = cleanSessionTimes(r.sessionTimes).filter((s) =>
+          dates.includes(s.date),
+        );
+        reply = time.end && /\b(?:close|closes|closing|finish|finishes|end|ends|shut|shuts)\b/i.test(state.question)
+          ? `${r.title} is listed until ${time.end}${dateText ? " on " + dateText : ""}.${time.start ? " It opens at " + time.start + "." : ""}`
+          : time.start
+          ? `${r.title} starts at ${time.start}${dateText ? " on " + dateText : ""}${r.venue ? ", at " + r.venue : ""}.${time.end ? " It runs until " + time.end + "." : ""}`
+          : sessions.length
+            ? `${r.title}:\n` +
+              sessions
+                .map((s) => `${dateLabel(s.date)}: ${s.start}–${s.end}`)
+                .join("\n")
+            : `I couldn’t confirm the start time for ${r.title}.`;
+        if (fields.performanceStart && fields.performanceStart !== time.start)
+          reply += ` The performance starts at ${fields.performanceStart}.`;
+      } else {
+        reply = `${r.title} runs on ${dateText || "the published dates"}${time.start ? ", " + time.start + (time.end ? "–" + time.end : "") : ""}${r.venue ? ", at " + r.venue : ""}.${r.priceStatus === "free" ? " Free entry." : ""}`;
+        const askedPrice =
+          /\bhow much (?:is|does) (?:it|that|this|entry|admission)\b|\bis (?:it|entry|admission) free\b|\bdo (?:we|i|you) (?:need|have) to pay\b/i.test(
+            state.question,
+          );
+        if (askedPrice && r.priceStatus === "free")
+          reply = `${r.title} is listed as free to enter.`;
+        else if (/how much|price|cost|\bfree\b|\bpay\b|ticket/i.test(state.question) && r.priceStatus !== "free")
+          reply =
+            (r.priceStatus === "paid" && r.priceRaw
+              ? `The listed price is ${r.priceRaw}.`
+              : "I couldn’t confirm the entry price on its event page, so check there before you go.") +
+            "\n\n" + reply;
+        if (sections.programme?.length && !askedPrice)
+          reply +=
+            "\n\n" +
+            programmeConversation(sections.programme, {
+              from:
+                state.dateRange?.today || new Date().toISOString().slice(0, 10),
+              year: r.endDate?.slice(0, 4),
+            });
+        const suggestions =
+          mode === "event-plan"
+            ? []
+            : records.filter((p) => ctx.suggestionIds?.includes(p.id));
+        if (suggestions[0]) {
+          const p = suggestions[0];
+          reply +=
+            "\n\n" +
+            (ctx.outing?.party?.children
+              ? "If you fancy a break with the kids, "
+              : Number(time.start?.slice(0, 2)) >= 17
+              ? "If you fancy making an evening of it, "
+              : "If you’d like a drink while you’re there, ") +
+            renderFoodOption(
+              {
+                // Hours sit on the record itself for a freshly checked stop.
+                ...(p as any),
+                ...p.fields,
+                name: p.title,
+                sourceUrl: p.sourceUrl,
+              },
+              { needs: ["coffee", "snack"] },
+            );
+        }
+      }
+      if (mode === "event-parking-food") {
+        const food = ctx.foodContext || {};
+        const plan = food.plan || { needs: /hot chocolate/i.test(state.question) ? ["hot_chocolate"] : ["coffee"] };
+        const picks = records.filter(p => p.entityType === "place" && p.fields.disposition === "suitable");
+        const onNow = fields.sections?.programme?.find((t: string) =>
+          /\b(?:street food|food|drinks?|coffee|hot chocolate)\b/i.test(t),
+        );
+        reply =
+          "If you’re heading to " + r.title + ", here’s how I’d plan the visit." +
+          (time.start && time.end && dates.length === 1
+            ? " It’s listed for " + time.start + "–" + time.end + " on " + dateText + "."
+            : "") +
+          "\n\nParking\n" + reply;
+        reply += "\n\nCoffee and hot drinks\n" + (picks.length
+          ? picks.map(p => renderFoodOption({ ...p.fields, name: p.title, sourceUrl: p.sourceUrl }, plan)).join("\n\n")
+          : "I haven’t confirmed a suitable drink stop for your visit yet.") +
+          (onNow ? "\n\nAt the event: " + onNow : "");
+        if (food.chocolateUnknown && picks.length)
+          reply += "\n\nCoffee is listed, but I haven’t confirmed hot chocolate on the current menus.";
+        if (picks.some(p => p.fields.sourceKind === "branch-listing"))
+          reply += "\n\nListed branch hours do not guarantee drink service right up to closing.";
+      }
+      if (mode === "event-plan") {
+        if (sections.parking?.length)
+          reply += "\n\n" + parkingConversation(r.title, sections.parking);
+        const phases = ctx.phaseIds || [];
+        reply +=
+          "\n\n" +
+          phases
+            .map((ids: string[], i: number) => {
+              const picks = records.filter((p) => ids.includes(p.id));
+              return (
+                (i === 0
+                  ? "Before the event (around " +
+                    clockLabel(ctx.phaseTimes[0]) +
+                    ")"
+                  : "After " + clockLabel(ctx.phaseTimes[1])) +
+                ":\n" +
+                (i === 1 ? "At " + clockLabel(ctx.phaseTimes[1]) + ", " : "") +
+                (picks.length
+                  ? picks
+                      .map((p) =>
+                        renderFoodOption(
+                          {
+                            ...p.fields,
+                            name: p.title,
+                            sourceUrl: p.sourceUrl,
+                          },
+                          { needs: i === 0 ? ["dinner"] : ["coffee"] },
+                        ),
+                      )
+                      .join("\n")
+                  : "I couldn’t verify a suitable stop for that time.")
+              );
+            })
+            .join("\n\n");
+        if (phases.some((ids: string[]) => ids.length))
+          reply +=
+            "\n\nKitchen or food-counter closing times aren’t confirmed for every option. Drink-counter service until closing isn’t confirmed.";
+      }
+      if (state.family && !r.familyVerified)
+        reply =
+          "I couldn’t confirm children’s suitability for " +
+          r.title +
+          ".\n\n" +
+          reply;
+      if (state.family && r.familyVerified)
+        reply =
+          "Yes. " + r.title + " is listed as family-friendly.\n\n" + reply;
+      if (fields.refreshFailed)
+        reply +=
+          "\n\nThese details were checked earlier in this chat. I couldn’t refresh the page just now.";
+      if ((mode === "event-parking" || mode === "event-parking-food") && sections.parkingLinks?.length) {
+        for (const p of sections.parkingLinks)
+          reply += `\n[${p.title}](${p.url})`;
+        sources.push(...sections.parkingLinks);
+      }
+      if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
+    }
+    question =
+      mode === "event-parking-food" || !records.some((r) => r.entityType === "event") ? "" : mode === "event-parking"
+        ? "Are you planning another stop nearby?"
+        : "Would you like help with parking or booking?";
+  } else if (mode === "place-detail" || mode === "place-hours") {
+    const r = records[0];
+    if (r) {
+      reply = `${link(r)} is at ${r.address || "the linked address"}${r.postcode ? ", " + r.postcode : ""}.`;
+      if (mode === "place-hours") {
+        const day =
+          r.fields.day ||
+          new Intl.DateTimeFormat("en-GB", {
+            weekday: "long",
+            timeZone: "Europe/London",
+          }).format(new Date());
+        const hours =
+          typeof r.openingHours === "string"
+            ? r.openingHours.match(
+                new RegExp(
+                  "\\b" +
+                    day +
+                    "\\s*:\\s*([^]*?)(?=\\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s*:|$)",
+                  "i",
+                ),
+              )?.[1]
+            : null;
+        reply +=
+          "\n\n" +
+          (hours
+            ? `${day}: ${hours.trim()}. These are listed branch hours, so counter service may finish earlier.`
+            : "I couldn’t refresh its published hours for your visit.");
+      }
+    } else reply = "Which place did you have in mind?";
+    question =
+      mode === "place-hours"
+        ? "Would you like another option in the same area?"
+        : "What day are you thinking of going?";
+  } else if (mode === "place-list") {
+    const scope = state.area || "the Wakefield district";
+    reply = records.length
+      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} in ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : ""}:\n\n` +
+        records
+          .map(
+            (r) =>
+              `${link(r)}${r.address ? " (" + r.address + ")" : ""} lists ${[
+                "hot_chocolate",
+                "coffee",
+                "food",
+              ]
+                .filter((v) => r.services?.includes(v))
+                .map((v) => (v === "hot_chocolate" ? "hot chocolate" : v))
+                .join(
+                  " and ",
+                )}.${state.operation === "hours" ? hoursLine(r, state.weekday) : ""}`,
+          )
+          .join("\n\n")
+      : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
+    if (/nearby|near me|close by/i.test(state.question))
+      reply +=
+        "\n\nI haven’t checked walking distances" +
+        (state.constraints.indoorArea === "Wakefield city centre"
+          ? " from Wakefield One or Merchant Gate."
+          : ".");
+    question = state.area
+      ? "What time are you thinking of going?"
+      : "Which part of the district would suit you?";
+  } else if (mode === "outing-requirements") {
+    reply =
+      "I still have " +
+      (ctx.anchor?.card?.title || "your outing") +
+      " and your " +
+      state.restrictions.join(", ") +
+      " requirement. I haven’t verified a food or drink stop that meets it yet.";
+    question =
+      "Would you like me to look for an official menu or contact page?";
+  } else if (mode === "outing-unavailable") {
+    reply =
+      "I still have " +
+      (records[0]?.title || state.selectedName || "the event") +
+      " as your outing, but I couldn’t refresh its dates and hours. I can’t confirm a drink stop for that time yet.";
+    question = "Would you like me to try refreshing the event again?";
+  } else if (mode === "outing-food") {
+    const anchor = ctx.anchor,
+      plan = ctx.plan || { needs: ["coffee"], timing: "during" },
+      title = anchor?.card?.title || "the outing";
+    const moment = ctx.window?.exactTime
+      ? "At " + clockLabel(ctx.window.windowStart)
+      : plan.exactTime
+        ? "At " + clockLabel(ctx.window?.windowStart)
+        : plan.timing === "before"
+          ? "Before " + title
+          : plan.timing === "after"
+            ? "After " + title
+            : anchor?.anchorKind === "station"
+              ? "Near " + anchor.area
+              : "While you’re at " + title;
+    if (ctx.closed)
+      reply = records
+        .map(
+          (r) =>
+            `${r.title} closes at ${clockLabel(minute(r.fields.endMinute ?? r.fields.end))}, so it would be too late${ctx.outing?.requestedTime ? " at " + clockLabel(minute(ctx.outing.requestedTime)) : ""} for that one.`,
+        )
+        .join(" ");
+    else if (records.some((r) => r.fields.disposition !== "closed-note"))
+      reply =
+        (plan.namedBrand
+          ? "Yes. "
+          : `${moment}, you could stop for ${plan.needs.includes("dinner") ? "dinner" : plan.needs.includes("snack") ? "something to eat" : "a drink"}${ctx.party?.children ? " with the kids" : ""}.\n\n`) +
+        records
+          .filter((r) => r.fields.disposition !== "closed-note")
+          .map((r) =>
+            renderFoodOption(
+              { ...r.fields, name: r.title, sourceUrl: r.sourceUrl },
+              plan,
+            ),
+          )
+          .join("\n\n") +
+        "\n\nThose are branch opening hours. " +
+        (plan.needs.some((n: string) => ["dinner", "snack"].includes(n))
+          ? "Kitchen or food-counter closing times aren’t confirmed for every option."
+          : "Drink-counter service until closing isn’t confirmed.");
+    else
+      reply = `${moment}, I haven’t verified ${plan.alternatives ? "another suitable" : "a suitable"} food or drink stop in ${anchor?.area || state.area || "the area"}.`;
+    const closedNotes = records.filter(
+      (r) => r.fields.disposition === "closed-note",
+    );
+    if (closedNotes.length)
+      reply +=
+        "\n\n" +
+        closedNotes
+          .map(
+            (r) =>
+              r.title +
+              " closes at " +
+              clockLabel(minute(r.fields.endMinute ?? r.fields.end)) +
+              ", so that would be too late for that one.",
+          )
+          .join(" ");
+    if (ctx.chocolateUnknown && records.length)
+      reply =
+        "I’ve confirmed drink service, but not hot chocolate on their current menus.\n\n" +
+        reply;
+    const chosen = records.filter((r) => r.fields.disposition !== "closed-note");
+    if (
+      !ctx.chocolateUnknown &&
+      plan.needs.includes("hot_chocolate") &&
+      chosen.some((r) => r.fields.menuBasis) &&
+      chosen.some((r) => !r.fields.hotChocolate && !r.fields.hotChocolateMenu)
+    )
+      reply += "\n\nI haven’t confirmed hot chocolate at the other places listed.";
+    if (/sit(?:ting)? down|seating/i.test(state.question) && records.length)
+      reply +=
+        " These branches list dine-in service. I haven’t checked whether a table is free.";
+    question = "Would you like to adjust the time or look for another option?";
+  } else {
+    reply =
+      state.topic === "events"
+        ? "What day and type of event are you interested in?"
+        : "What would you like to know about Wakefield?";
+  }
+  if (mode === "event-list") {
+    const sessionNote = reply.includes(
+      "Check the event page for individual session dates and times.",
+    );
+    reply = reply
+      .replace(
+        /These published runs overlap the period\. Opening days and individual sessions are not confirmed, so check before planning a visit\.\s*/g,
+        "",
+      )
+      .replace(
+        / Check the event page for individual session dates and times\./g,
+        "",
+      );
+    if (sessionNote)
+      reply +=
+        "\n\nCheck the event page for individual session dates and times.";
+  }
+  if (ctx.unsupported) sources.length = 0;
+  reply = clean(reply);
+  // Treat links as atomic tokens so URL query strings cannot become
+  // questions, then move the one useful follow-up to the end.
+  const links: string[] = [];
+  let text = reply.replace(/\[[^\]]*\]\([^)]*\)/g, (m) => {
+    links.push(m);
+    return "\uE000" + (links.length - 1) + "\uE001";
+  });
+  const existing = [...text.matchAll(/(?:^|(?<=[.!?\n]))\s*([^.!?\n]+\?)/g)];
+  if (existing.length) {
+    question = existing.at(-1)![1].trim();
+    text = text.replace(/(?:^|(?<=[.!?\n]))\s*([^.!?\n]+\?)/g, " ");
+  }
+  text = text.trim();
+  reply = text.replace(/\uE000(\d+)\uE001/g, (_, i) => links[+i]);
+  if (question) reply += (reply ? "\n\n" : "") + question;
+  const followups = question ? [question] : [];
+  return {
+    reply,
+    sources: distinctSources(sources, records).slice(0, 8),
+    followups,
+    live: !["guidance", "ack", "clarify", "clarify-events"].includes(mode),
+    verification: retrieval.provenance,
+    pipelineVersion: "unified-v1",
+  };
+}
+function dayInRange(s: any) {
+  const i = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+  ].indexOf(s.weekday);
+  const d = new Date(s.dateRange.start + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + ((i - ((d.getUTCDay() + 6) % 7) + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function hoursLine(r: CanonicalRecord, day: string | null) {
+  const label =
+    day ||
+    new Intl.DateTimeFormat("en-GB", {
+      weekday: "long",
+      timeZone: "Europe/London",
+    }).format(new Date());
+  const hours = Array.isArray(r.openingHours)
+    ? r.openingHours.find((v) =>
+        String(v)
+          .toLowerCase()
+          .startsWith(label.toLowerCase() + ":"),
+      )
+    : null;
+  return hours
+    ? " " + hours + "."
+    : " I couldn’t confirm its " + label + " hours.";
+}

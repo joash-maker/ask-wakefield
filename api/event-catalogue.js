@@ -18,6 +18,6 @@ export default async function handler(req,res){
   }
   if(req.body.action!=='list')return res.status(400).json({error:'Unknown action'});
   const sources=EVENT_SOURCES.map(source=>{const runs=data.runs.filter(r=>r.sourceId===source.id).sort((a,b)=>b.startedAt.localeCompare(a.startedAt));return {...source,lastRun:runs[0]||null,lastSuccess:runs.find(r=>['complete','partial'].includes(r.status))||null,records:events.filter(e=>e.sources.some(s=>s.name===source.name)).length};});
-  return res.status(200).json({sources,events,active:process.env.AW_EVENT_CATALOGUE_ENABLED==='true',scheduled:!!process.env.CRON_SECRET,scope:'Pilot: Wakefield district, next 90 days. First listing page and bounded event-page checks per source. Surrounding areas are not yet enabled.'});
+  return res.status(200).json({sources,events,active:process.env.AW_EVENT_CATALOGUE_ENABLED==='true',scheduled:!!process.env.CRON_SECRET,scope:'Pilot: Wakefield district, next 90 days. First listing page and bounded event-page checks per source, with Experience Wakefield followed across up to 15 listing pages. Surrounding areas are not yet enabled.'});
  }catch(error){console.error('Event catalogue admin failed:',error.message);return res.status(503).json({error:'Could not read the collector. Initialise its tabs or check the Google Sheets connection.'});}
 }

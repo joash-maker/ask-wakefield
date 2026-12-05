@@ -7,7 +7,8 @@ const listing = `<html><body><h3><a href="https://experiencewakefield.co.uk/even
 globalThis.fetch = async (u, o) => {
   u = String(u);
   if (u.includes("anthropic.com")) return new Response(JSON.stringify({ content: [{ type: "text", text: "LOCAL" }] }));
-  if (u === "https://experiencewakefield.co.uk/whats-on/") return new Response(listing);
+  if (u === "https://experiencewakefield.co.uk/whats-on/") return new Response("<html><body></body></html>");
+  if (u.startsWith("https://experiencewakefield.co.uk/?s=lantern")) return new Response(listing);
   return new Response("no", { status: 404 });
 };
 console.info = console.warn = console.error = () => {};

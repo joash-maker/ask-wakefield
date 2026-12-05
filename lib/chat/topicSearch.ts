@@ -26,11 +26,41 @@ const pretty = (iso: string) =>
 export async function topicListingAnswer(question: string) {
   const words = topicWords(question);
   if (!words.length || words.length > 3) return null;
-  const context = await (readers as any).fetchExperienceWakefieldEventsContext();
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
   }).format(new Date());
-  const hits = (context?.listingEventCards || [])
+  // The listing runs to many pages, so use the site's own keyword search.
+  let found: any[] = [];
+  try {
+    const response = await fetch(
+      "https://experiencewakefield.co.uk/?s=" + encodeURIComponent(words.join(" ")),
+      {
+        headers: { "User-Agent": "AskWakefield/2.0 (+https://www.askwakefield.co.uk)" },
+        signal: AbortSignal.timeout(4500),
+      },
+    );
+    if (response.ok) {
+      const html = await response.text();
+      found = (readers as any).extractExperienceListingEventCards(html, today) || [];
+      if (!found.length) {
+        // Markup differs from the listing page: read the event pages instead.
+        const links = [
+          ...html.matchAll(
+            /<a[^>]+href="(https:\/\/(?:www\.)?experiencewakefield\.co\.uk\/event\/[^"#?]+)"[^>]*>([\s\S]{0,300}?)<\/a>/gi,
+          ),
+        ]
+          .map((m) => ({ url: m[1], title: m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() }))
+          .filter((l) => l.title && words.every((w) => l.title.toLowerCase().includes(w)))
+          .slice(0, 3);
+        for (const l of links) {
+          const d = await (readers as any).fetchEventDetailContextByUrl(l.url, l.title);
+          const c = d?.eventDetailCard;
+          if (c?.startDate) found.push({ ...c, url: c.url || l.url, title: c.title || l.title });
+        }
+      }
+    }
+  } catch {}
+  const hits = found
     .filter((c: any) => (c.endDate || c.startDate) >= today)
     .filter((c: any) => {
       const t = String(c.title || "").toLowerCase();

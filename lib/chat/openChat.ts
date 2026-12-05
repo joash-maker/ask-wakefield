@@ -121,6 +121,7 @@ export async function openAnswer(
     return null;
   const prompt =
     (undated ? UNDATED + "\n\n" : lost ? LOST + "\n\n" : "") +
+    `Today is ${new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeZone: "Europe/London" }).format(new Date())}.\n` +
     "Conversation, oldest first:\n" +
     messages
       .slice(-7)

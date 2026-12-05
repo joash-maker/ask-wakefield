@@ -30,19 +30,28 @@ Rules for answers:
 
 const LOST = `The local lookup did not understand the latest message. Do not reply LOCAL. If it is unrelated to Wakefield or a visit, reply REDIRECT. Otherwise respond naturally in one or two sentences: show what you understood and ask for the one detail that would help. State no local facts.`;
 
+// An open question about events or activities with no date. We have no
+// verified listing for it, so say so warmly, point to the listings and help
+// narrow it down, without naming venues or facts.
+const UNDATED = `The visitor asked an open question about events or activities in Wakefield with no date, and there is no verified listing in this reply. Do not reply LOCAL. If it is unrelated to Wakefield or a visit, reply REDIRECT. Otherwise write three to five short sentences in warm, natural British English. Say plainly that you can't confirm current details for it, and do not claim it does or does not exist. Point them to the Experience Wakefield what's on listings (write experiencewakefield.co.uk without http or www) as the best place to check. Say what kind of thing is worth looking for, such as seasonal or family events. End with one easy question that would narrow it down, such as a one-off workshop, a drop-in or a particular date. Name no venues, times, prices or addresses, and use no dashes.`;
+
 export function openChatEnabled(env: Env = process.env) {
   if (env.AI_OPEN_CHAT_ENABLED === "false") return false;
   // On by default for previews only. Production needs an explicit opt-in.
   return env.AI_OPEN_CHAT_ENABLED === "true" || env.VERCEL_ENV === "preview";
 }
 
-export function checkOpenReply(reply: string): string | null {
+export function checkOpenReply(
+  reply: string,
+  { allowUnsure = false } = {},
+): string | null {
   if (!reply.trim()) return "empty";
   if (reply.length > 4000) return "too-long";
   if (/\b(?:https?:\/\/|www\.)/i.test(reply)) return "link";
   // Event questions the model could not place belong to the listings, so it
   // must never send the visitor off to look for themselves.
   if (
+    !allowUnsure &&
     /\b(?:can(?:[’']?t|not)|unable to|not able to)\s+(?:\w+\s+)?(?:check|browse|search|verify|access|confirm|look)\b/i.test(
       reply,
     ) &&
@@ -97,7 +106,7 @@ export const obviouslyLocal = (question: string) =>
 export async function openAnswer(
   messages: any[],
   state: any,
-  { lost = false, env = process.env as Env } = {},
+  { lost = false, undated = false, env = process.env as Env } = {},
 ): Promise<{ reply: string; provider: Provider } | null> {
   const question =
     messages.filter((m) => m.role === "user").at(-1)?.content || "";
@@ -111,7 +120,7 @@ export async function openAnswer(
   )
     return null;
   const prompt =
-    (lost ? LOST + "\n\n" : "") +
+    (undated ? UNDATED + "\n\n" : lost ? LOST + "\n\n" : "") +
     "Conversation, oldest first:\n" +
     messages
       .slice(-7)
@@ -140,7 +149,7 @@ export async function openAnswer(
         console.info(`Open chat ${provider} redirected`);
         return { reply: REDIRECT, provider };
       }
-      const rejected = checkOpenReply(reply);
+      const rejected = checkOpenReply(reply, { allowUnsure: undated });
       if (rejected) {
         console.info(`Open chat ${provider} rejected: ${rejected}`);
         // Naming a local place means this was a local question after all.

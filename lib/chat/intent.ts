@@ -398,6 +398,7 @@ export async function extractIntentAndDelta(
   )
     delta.operation = "detail";
   const namedMarket =
+    !/\b(?:besides|other than|apart from|aside from|except|instead of)\b/i.test(q) &&
     /tileyard.*(?:christmas|market)|wakefield christmas market|wood street.*christmas|christmas.*wood street|hepworth wakefield festive market|light up wakefield/i.exec(
       q,
     );

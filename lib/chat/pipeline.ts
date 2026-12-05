@@ -45,8 +45,16 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     messages,
   );
   // Wording the lookup cannot place still deserves a natural reply.
-  if (retrieval.mode === "clarify") {
-    const lost = await openAnswer(messages, state, { lost: true });
+  // An open question about events with no date ("winter festivals with lantern
+  // making") is a knowledge question, not a request to pick a day and type.
+  const undatedEvents =
+    retrieval.mode === "clarify-events" &&
+    !/\b(?:today|tonight|tomorrow|this|next|weekend|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+(?:dec|jan|feb|nov))\b/i.test(question);
+  if (retrieval.mode === "clarify" || undatedEvents) {
+    const lost = await openAnswer(messages, state, {
+      lost: !undatedEvents,
+      undated: undatedEvents,
+    });
     if (lost) return general(lost);
   }
   const looked = Date.now();

@@ -9,7 +9,9 @@ const SKIP = new Set(
 );
 
 export function topicWords(question: string): string[] {
-  return (question.toLowerCase().match(/[a-z]{4,}/g) || [])
+  // Whatever follows "besides" or "other than" is what they don't want.
+  const wanted = question.replace(/\b(?:besides|other than|apart from|aside from|except)\b.*$/i, "");
+  return (wanted.toLowerCase().match(/[a-z]{4,}/g) || [])
     .filter((w) => !SKIP.has(w))
     .map((w) => w.replace(/(?:ing|s)$/, ""))
     .filter((w) => w.length >= 4);

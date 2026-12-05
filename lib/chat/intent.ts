@@ -702,6 +702,10 @@ export async function extractIntentAndDelta(
     /\b(?:anything|what) else (?:is )?(?:on\b|happening)|\b(?:anything|what) else on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:full|whole) list\b/i.test(
       q,
     );
+  // "Any other festivals?" or "besides Light Up" asks about other events.
+  const otherEvents =
+    /\b(?:besides|other than|apart from|aside from)\b|\bany other\b|\bother (?:festivals?|events?|markets?|things)\b/i.test(q) &&
+    /\b(?:festivals?|events?|markets?|on|happening|things|anything)\b/i.test(q);
   // Parking somewhere else is not about the chosen event.
   const elsewhere = asksParking
     ? q.match(/\b(?:for|near|at|by) the (cathedral|hepworth|theatre|museum|art house|library|station|trinity walk|ridings)\b/i)?.[1]
@@ -711,13 +715,16 @@ export async function extractIntentAndDelta(
     !namedEvent &&
     !namedMarket &&
     (wholeList ||
+      otherEvents ||
       (elsewhere &&
         !previous.selectedName.toLowerCase().includes(elsewhere.toLowerCase())))
   ) {
     delta.clearSelection = true;
     delete delta.selectedId;
     delete delta.selectedName;
-    if (wholeList) {
+    // An undated "any other festivals?" is not about the day already chosen.
+    if (otherEvents && !delta.dateRange && !delta.weekday) delta.dateRange = null as any;
+    if (wholeList || otherEvents) {
       delta.topic = "events";
       delta.newTopic = false;
       delta.operation = "discover";

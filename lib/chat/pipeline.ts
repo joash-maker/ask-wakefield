@@ -50,7 +50,7 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   // making") is a knowledge question, not a request to pick a day and type.
   const undatedEvents =
     retrieval.mode === "clarify-events" &&
-    !/\b(?:today|tonight|tomorrow|this|next|weekend|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+(?:dec|jan|feb|nov))\b/i.test(question);
+    !/\b(?:today|tonight|tomorrow|this (?!winter|season|christmas|year|festive)|next (?!year)|weekend|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+(?:dec|jan|feb|nov))\b/i.test(question);
   if (retrieval.mode === "clarify" || undatedEvents) {
     const topic = await topicListingAnswer(question);
     if (topic) return { ...topic, state };

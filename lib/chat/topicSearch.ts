@@ -23,6 +23,41 @@ const pretty = (iso: string) =>
     timeZone: "Europe/London",
   }).format(new Date(iso + "T12:00:00Z"));
 
+const MONTHS = "(?:January|February|March|April|May|June|July|August|September|October|November|December)";
+const textLines = (html: string) =>
+  html
+    .replace(/<(?:script|style)[\s\S]*?<\/(?:script|style)>/gi, " ")
+    .replace(/<\/(?:p|div|li|h\d|br|section)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+
+// The venue's own page is the more exact source, so read it when the listing
+// links to it. Returns only what its text actually says.
+async function venuePage(eventUrl: string) {
+  try {
+    const page = await fetch(eventUrl, { signal: AbortSignal.timeout(3000), headers: { "User-Agent": "AskWakefield/2.0 (+https://www.askwakefield.co.uk)" } });
+    if (!page.ok) return null;
+    const html = await page.text();
+    const href = [...html.matchAll(/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]{0,200}?)<\/a>/gi)].find(
+      (m) => /visit the website/i.test(m[2].replace(/<[^>]+>/g, " ")),
+    )?.[1];
+    if (!href || /experiencewakefield\.co\.uk/i.test(href)) return null;
+    const venue = await fetch(href, { signal: AbortSignal.timeout(3500), headers: { "User-Agent": "AskWakefield/2.0 (+https://www.askwakefield.co.uk)" } });
+    if (!venue.ok) return null;
+    const lines = textLines(await venue.text());
+    const dates = lines.find((l) => l.length < 200 && new RegExp(`(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \\d{1,2}(?:,| and| &)?\\s*){2,}${MONTHS}`, "i").test(l));
+    const age = lines.join(" ").match(/children aged (\d{1,2}) ?(?:-|–|to) ?(\d{1,2})/i);
+    const price = lines.find((l) => /^free with [^.]{3,50}$/i.test(l));
+    if (!dates && !age && !price) return null;
+    return { url: href, dates, age: age ? `${age[1]} to ${age[2]}` : null, price };
+  } catch {
+    return null;
+  }
+}
+
 export async function topicListingAnswer(question: string) {
   const words = topicWords(question);
   if (!words.length || words.length > 3) return null;
@@ -68,7 +103,8 @@ export async function topicListingAnswer(question: string) {
     })
     .slice(0, 3);
   if (!hits.length) return null;
-  const lines = hits.map((c: any) => {
+  const venue = await venuePage(hits[0].url);
+  const lines = hits.map((c: any, i: number) => {
     const range =
       c.endDate && c.endDate !== c.startDate
         ? `from ${pretty(c.startDate)} to ${pretty(c.endDate)}`
@@ -82,15 +118,21 @@ export async function topicListingAnswer(question: string) {
       (new Date(c.endDate).getTime() - new Date(c.startDate).getTime()) /
         86400000 >
         6;
-    return `${c.title}${where} is listed ${range}${time}.${long ? " That’s a date range, so check the venue’s own page for the exact days." : ""}`;
+    const own = i === 0 && venue?.dates;
+    return `${c.title}${where} is listed ${range}${time}.${own ? ` The venue’s own page is more exact: ${(venue?.dates as string).replace(/\s*\(closed/i, ", closed").replace(/\)$/, "")}.` : long ? " That’s a date range, so check the venue’s own page for the exact days." : ""}${i === 0 && venue?.age ? ` It says it suits children aged ${venue.age}.` : ""}${i === 0 && venue?.price ? ` The venue says it’s ${venue.price.toLowerCase()}.` : ""}`;
   });
   const reply =
     (hits.length > 1 ? "Here’s what Experience Wakefield lists. " : "Yes, Experience Wakefield lists this. ") +
     lines.join(" ") +
-    " I haven’t confirmed prices or booking, so check the event page before you set off.";
+    (venue?.price
+      ? " Check the venue’s page for booking before you set off."
+      : " I haven’t confirmed prices or booking, so check the event page before you set off.");
   return {
     reply,
-    sources: hits.map((c: any) => ({ title: c.title, url: c.url })),
+    sources: [
+      ...hits.map((c: any) => ({ title: c.title, url: c.url })),
+      ...(venue ? [{ title: "Venue’s own page", url: venue.url }] : []),
+    ],
     followups: [],
     live: true,
     verification: "topic-listing-v1",

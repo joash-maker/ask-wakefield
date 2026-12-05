@@ -9,6 +9,8 @@ globalThis.fetch = async (u, o) => {
   if (u.includes("anthropic.com")) return new Response(JSON.stringify({ content: [{ type: "text", text: "LOCAL" }] }));
   if (u === "https://experiencewakefield.co.uk/whats-on/") return new Response("<html><body></body></html>");
   if (u.startsWith("https://experiencewakefield.co.uk/?s=lantern")) return new Response(listing);
+  if (u.endsWith("/event/family-workshop-festive-lantern-making/")) return new Response('<html><body><a href="https://hepworthwakefield.org/whats-on/family-workshop-festive-lantern-making/">Visit the website</a></body></html>');
+  if (u.startsWith("https://hepworthwakefield.org/")) return new Response("<html><body><h1>Family Workshop</h1><p>Sunday 6, Sunday 20, Tuesday 22, Wednesday 23 December, drop-in 11am - 3.45pm (closed for lunch 1 - 1.30pm)</p><p>Suitable for families with children aged 2 - 12 years old</p><p>FREE with an exhibition ticket</p></body></html>");
   return new Response("no", { status: 404 });
 };
 console.info = console.warn = console.error = () => {};
@@ -18,6 +20,9 @@ await handler({ method: "POST", headers: { "x-forwarded-for": "t1" }, socket: {}
 assert.equal(res.body.verification, "topic-listing-v1", res.body.reply);
 assert.match(res.body.reply, /Festive Lantern Making at The Hepworth Wakefield/);
 assert.match(res.body.reply, /6 December to .*23 December, 11:00 to 15:45/);
-assert.match(res.body.reply, /check the venue/i);
+assert.match(res.body.reply, /Sunday 6, Sunday 20, Tuesday 22, Wednesday 23 December/);
+assert.match(res.body.reply, /children aged 2 to 12/);
+assert.match(res.body.reply, /free with an exhibition ticket/i);
+assert.ok(res.body.sources.some((x) => x.url.includes("hepworthwakefield.org")));
 assert.ok(res.body.sources[0].url.includes("festive-lantern-making"));
 console.log("PASS topic listing");

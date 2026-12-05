@@ -51,8 +51,17 @@ async function venuePage(eventUrl: string) {
     const dates = lines.find((l) => l.length < 200 && new RegExp(`(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \\d{1,2}(?:,| and| &)?\\s*){2,}${MONTHS}`, "i").test(l));
     const age = lines.join(" ").match(/children aged (\d{1,2}) ?(?:-|–|to) ?(\d{1,2})/i);
     const price = lines.find((l) => /^free with [^.]{3,50}$/i.test(l));
+    const early = lines
+      .join(" ")
+      .match(new RegExp(`On ((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \\d{1,2} ${MONTHS})[^.]{0,80}?\\bstart at (\\d{1,2}(?:[.:]\\d{2})? ?(?:am|pm))`, "i"));
     if (!dates && !age && !price) return null;
-    return { url: href, dates, age: age ? `${age[1]} to ${age[2]}` : null, price };
+    return {
+      url: href,
+      dates,
+      age: age ? `${age[1]} to ${age[2]}` : null,
+      price,
+      early: early ? `On ${early[1]} it starts at ${early[2]}.` : null,
+    };
   } catch {
     return null;
   }
@@ -119,7 +128,7 @@ export async function topicListingAnswer(question: string) {
         86400000 >
         6;
     const own = i === 0 && venue?.dates;
-    return `${c.title}${where} is listed ${range}${time}.${own ? ` The venue’s own page is more exact: ${(venue?.dates as string).replace(/\s*\(closed/i, ", closed").replace(/\)$/, "")}.` : long ? " That’s a date range, so check the venue’s own page for the exact days." : ""}${i === 0 && venue?.age ? ` It says it suits children aged ${venue.age}.` : ""}${i === 0 && venue?.price ? ` The venue says it’s ${venue.price.toLowerCase()}.` : ""}`;
+    return `${c.title}${where} is listed ${range}${time}.${own ? ` The venue’s own page is more exact: ${(venue?.dates as string).replace(/\s*\(closed/i, ", closed").replace(/\)$/, "").replace(/\s+[-–]\s+/g, " to ")}.` : long ? " That’s a date range, so check the venue’s own page for the exact days." : ""}${i === 0 && venue?.early ? " " + venue.early : ""}${i === 0 && venue?.age ? ` It says it suits children aged ${venue.age}.` : ""}${i === 0 && venue?.price ? ` The venue says it’s ${venue.price.toLowerCase()}.` : ""}`;
   });
   const reply =
     (hits.length > 1 ? "Here’s what Experience Wakefield lists. " : "Yes, Experience Wakefield lists this. ") +

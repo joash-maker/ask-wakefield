@@ -113,7 +113,8 @@ export async function topicListingAnswer(question: string) {
     .slice(0, 3);
   if (!hits.length) return null;
   const venue = await venuePage(hits[0].url);
-  const lines = hits.map((c: any, i: number) => {
+  const tidy = (t: string) => t.replace(/\s+[-–]\s+/g, " to ");
+  const when = (c: any) => {
     const range =
       c.endDate && c.endDate !== c.startDate
         ? `from ${pretty(c.startDate)} to ${pretty(c.endDate)}`
@@ -121,21 +122,46 @@ export async function topicListingAnswer(question: string) {
     const time = c.startTime
       ? `, ${c.startTime}${c.endTime ? " to " + c.endTime : ""}`
       : "";
-    const where = c.venue ? ` at ${c.venue}` : "";
-    const long =
-      c.endDate &&
-      (new Date(c.endDate).getTime() - new Date(c.startDate).getTime()) /
-        86400000 >
-        6;
-    const own = i === 0 && venue?.dates;
-    return `${c.title}${where} is listed ${range}${time}.${own ? ` The venue’s own page is more exact: ${(venue?.dates as string).replace(/\s*\(closed/i, ", closed").replace(/\)$/, "").replace(/\s+[-–]\s+/g, " to ")}.` : long ? " That’s a date range, so check the venue’s own page for the exact days." : ""}${i === 0 && venue?.early ? " " + venue.early : ""}${i === 0 && venue?.age ? ` It says it suits children aged ${venue.age}.` : ""}${i === 0 && venue?.price ? ` The venue says it’s ${venue.price.toLowerCase()}.` : ""}`;
-  });
-  const reply =
-    (hits.length > 1 ? "Here’s what Experience Wakefield lists. " : "Yes, Experience Wakefield lists this. ") +
-    lines.join(" ") +
-    (venue?.price
-      ? " Check the venue’s page for booking before you set off."
-      : " I haven’t confirmed prices or booking, so check the event page before you set off.");
+    return range + time;
+  };
+  const long = (c: any) =>
+    c.endDate &&
+    (new Date(c.endDate).getTime() - new Date(c.startDate).getTime()) /
+      86400000 >
+      6;
+  const first = hits[0];
+  let reply: string;
+  if (venue?.dates) {
+    // Lead with the venue's own days, as a local would say them.
+    const days = tidy(venue.dates).replace(
+      /,\s*((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December))/i,
+      " and $1",
+    );
+    reply = [
+      `Yes, ${first.venue ? first.venue + " is running " : ""}${first.title} on ${days}.`,
+      venue.early || "",
+      venue.age ? `It’s for children aged ${venue.age}.` : "",
+      venue.price
+        ? `The venue says it’s ${venue.price.toLowerCase()}, so check that before you go.`
+        : "I haven’t confirmed the price or booking, so check the venue’s page first.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } else if (hits.length === 1) {
+    reply =
+      `Yes, ${first.title}${first.venue ? " at " + first.venue : ""} is on ${when(first)}.` +
+      (long(first)
+        ? " That’s the listing’s date range, so check the venue’s page for the exact days."
+        : "") +
+      " I haven’t confirmed the price or booking, so check the event page first.";
+  } else {
+    reply =
+      "I found a few: " +
+      hits
+        .map((c: any) => `${c.title}${c.venue ? " at " + c.venue : ""}, ${when(c)}.`)
+        .join(" ") +
+      " I haven’t confirmed prices or booking, so check each event page first.";
+  }
   return {
     reply,
     sources: [

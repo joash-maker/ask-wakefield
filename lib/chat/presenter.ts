@@ -589,8 +589,12 @@ export function renderResponse(payload: VerifiedPayload) {
         (plan.needs.some((n: string) => ["dinner", "snack"].includes(n))
           ? "Kitchen or food-counter closing times aren’t confirmed for every option."
           : "Drink-counter service until closing isn’t confirmed.");
-    else
-      reply = `${moment}, I haven’t verified ${plan.alternatives ? "another suitable" : "a suitable"} food or drink stop in ${anchor?.area || state.area || "the area"}.`;
+    else {
+      const area = anchor?.area || state.area || "the area";
+      reply = plan.needs.includes("hot_chocolate")
+        ? `${moment}, I haven’t found ${plan.alternatives ? "another" : "a"} place in ${area} that I can confirm serves hot chocolate and is open at that time.`
+        : `${moment}, I haven’t verified ${plan.alternatives ? "another suitable" : "a suitable"} food or drink stop in ${area}.`;
+    }
     const closedNotes = records.filter(
       (r) => r.fields.disposition === "closed-note",
     );

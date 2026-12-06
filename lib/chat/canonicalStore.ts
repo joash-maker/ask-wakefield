@@ -950,14 +950,26 @@ async function outingFood(
       ),
     ];
   }
-  if (plan.needs.includes("hot_chocolate"))
-    options = await checkMenus(options, services);
-  const named = options.filter(
-    (p: any) =>
-      normal(p.name) === normal(s.selectedName) ||
-      normal(s.question).includes(normal(p.name).replace(/ wakefield$/, "")) ||
-      (plan.namedBrand && normal(p.name).includes(normal(plan.namedBrand))),
-  );
+  // Don't spend the menu-check budget on stops the visitor asked to skip.
+  // An explicit place name still wins over an inferred request for alternatives.
+  const explicitlyNamed = (p: any) =>
+    normal(p.name) === normal(s.selectedName) ||
+    normal(s.question).includes(normal(p.name).replace(/ wakefield$/, "")) ||
+    (plan.namedBrand && normal(p.name).includes(normal(plan.namedBrand)));
+  const hasNamed = options.some(explicitlyNamed);
+  const isNewStop = (p: any) =>
+    !previous.shownIds?.includes(sourceKey(p.sourceUrl));
+  if (plan.needs.includes("hot_chocolate")) {
+    const menuCandidates = hasNamed
+      ? options.filter(explicitlyNamed)
+      : plan.alternatives
+        ? options.filter(isNewStop)
+        : options;
+    const checked = await checkMenus(menuCandidates, services);
+    const bySource = new Map(checked.map((p: any) => [sourceKey(p.sourceUrl), p]));
+    options = options.map((p: any) => bySource.get(sourceKey(p.sourceUrl)) || p);
+  }
+  const named = options.filter(explicitlyNamed);
   let pool = named.length ? named : options;
   if (
     plan.referencePrevious &&
@@ -968,10 +980,7 @@ async function outingFood(
     pool = pool.filter((p: any) =>
       previous.currentIds.includes(sourceKey(p.sourceUrl)),
     );
-  if (plan.alternatives)
-    pool = pool.filter(
-      (p: any) => !previous.shownIds?.includes(sourceKey(p.sourceUrl)),
-    );
+  if (plan.alternatives && !named.length) pool = pool.filter(isNewStop);
   const serviceMatch = (p: any) =>
     plan.needs.every((n: string) =>
       n === "hot_chocolate"

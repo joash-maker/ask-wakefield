@@ -5,6 +5,7 @@ import {
 } from "./composer.ts";
 import { requirementAnswer } from "../chat-requirements.js";
 import { PLACES } from "../askwakefield-places-data.js";
+import { broadCoffeeDiscovery } from "../coffee-discovery.js";
 
 // Any wording is welcome, but the job stays local: help around a visit gets a
 // conversational answer, unrelated requests get a friendly redirect, and local
@@ -47,6 +48,10 @@ export function checkOpenReply(
 ): string | null {
   if (!reply.trim()) return "empty";
   if (reply.length > 4000) return "too-long";
+  // Routing tokens and their explanations are not visitor-facing answers.
+  if (/^\s*["`*_]*\s*(?:LOCAL|REDIRECT)\s*["`*_.!]*[ \t]*$/im.test(reply) ||
+      /^\s*(?:(?:this|that) (?:is|would be) |(?:the )?(?:answer|classification|category) (?:is|would be) )?\s*["`*_]*(?:choice|option)\s+[1-4]\b/i.test(reply))
+    return "routing-note";
   if (/\b(?:https?:\/\/|www\.)/i.test(reply)) return "link";
   // Event questions the model could not place belong to the listings, so it
   // must never send the visitor off to look for themselves.
@@ -116,7 +121,7 @@ export async function openAnswer(
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
     (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
-    (!lost && obviouslyLocal(question))
+    (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state)))
   )
     return null;
   const prompt =
@@ -154,7 +159,7 @@ export async function openAnswer(
       if (rejected) {
         console.info(`Open chat ${provider} rejected: ${rejected}`);
         // Naming a local place means this was a local question after all.
-        if (rejected === "local-place" || rejected === "cannot-check")
+        if (rejected === "local-place" || rejected === "cannot-check" || rejected === "routing-note")
           return null;
         continue;
       }

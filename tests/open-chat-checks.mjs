@@ -6,6 +6,12 @@ assert.equal(openChatEnabled({}),false);assert.equal(openChatEnabled({VERCEL_ENV
 assert.equal(openChatEnabled({VERCEL_ENV:'preview'}),true);assert.equal(openChatEnabled({VERCEL_ENV:'preview',AI_OPEN_CHAT_ENABLED:'false'}),false);
 assert.equal(checkOpenReply('Whisk eggs, flour and milk.'),null);
 assert.equal(checkOpenReply('See www.example.com'),'link');
+for (const note of [
+ "This is choice 1 - it's asking about businesses.\n\nLOCAL",
+ "This is choice 1 because it is local.",
+ "The response is as follows:\n**LOCAL**",
+ "Here is my decision:\nREDIRECT",
+]) assert.equal(checkOpenReply(note),'routing-note');
 for(const q of ['What about Saturday?','And on Sunday?','Where else could we get a hot chocolate?','Live bands?','Anything in the evening?',"What's happening in the heart of Wakefield?",'Would there be any coffee shops open tonight?'])assert(obviouslyLocal(q),q);
 for(const q of ['What should I wear to the Christmas market?','Can you help me invite a friend along tonight?','How do I make pancakes?','What about a present for my mum?','Thanks, anything else I should pack?'])assert(!obviouslyLocal(q),q);
 let answer,calls=0;
@@ -29,6 +35,11 @@ const pancakes=await ask('How do I make pancakes?',wear);
 assert.equal(pancakes.verification,'open-chat-v1');assert.equal(pancakes.reply,REDIRECT);
 // Local questions go to the verified pipeline.
 answer='LOCAL';const local=await ask('Where can I get a coffee in Wakefield?',pancakes);assert.notEqual(local.verification,'open-chat-v1');
+// A verbose routing result is not a general answer and must reach local lookup.
+answer='This is choice 1 - it asks for places.\n\nLOCAL';
+const leaked=await ask('Where can I get a vegan coffee in Wakefield?');
+assert.notEqual(leaked.verification,'open-chat-v1');
+assert.doesNotMatch(leaked.reply,/choice 1|\bLOCAL\b/);
 // A general aside keeps the local context.
 const context={...local.state};answer='REDIRECT';const sum=await ask('What is 7 x 8?',local);assert.equal(sum.state.topic,context.topic);
 // Reviewed allergy wording is never replaced.

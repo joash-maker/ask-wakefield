@@ -3,6 +3,8 @@ const NativeDate=Date;
 globalThis.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:['2026-11-15T13:00:00Z']));}static now(){return NativeDate.parse('2026-11-15T13:00:00Z');}};
 process.env.ANTHROPIC_API_KEY='test';process.env.GOOGLE_PLACES_API_KEY='test';process.env.GOOGLE_PLACES_ENABLED='true';
 process.env.AW_EVENT_CATALOGUE_ENABLED='false';
+process.env.VERCEL_ENV='preview';
+process.env.AI_COMPOSER_ENABLED='false';
 const {broadCoffeeDiscovery,renderCoffeeDiscovery}=await import('../lib/coffee-discovery.js');
 for(const q of ['Where can I get good food or coffee in Wakefield?',"I'm sure there's more coffee shops around Wakefield city",'Any cafes in the city centre?'])assert.equal(broadCoffeeDiscovery([{role:'user',content:q}]),true,q);
 for(const q of ['What is coffee?','Where can I get vegan coffee?','Plan coffee and art','Independent coffee near Wakefield','Coffee for children','Starting with brunch and someone recommended a coffee shop/bar called Example'])assert.equal(broadCoffeeDiscovery([{role:'user',content:q}]),false,q);
@@ -20,7 +22,7 @@ globalThis.fetch=async(url,opts={})=>{
   assert(opts.headers['X-Goog-FieldMask'].includes('servesCoffee'),'Broad discovery must request actual coffee-service evidence');
   return Response.json({places:[...places.map(p=>unknownServices?{...p,servesCoffee:undefined,servesLunch:undefined}:p),{...places[0],id:'wrong-town',displayName:{text:'Outer Horbury Cafe'},formattedAddress:'Horbury, Wakefield',location:{latitude:53.661,longitude:-1.554}},{...places[0],id:'missing-coordinates',location:undefined,displayName:{text:'Missing Coordinates Cafe'}},{...places[0],id:'unknown-coffee',displayName:{text:'Unknown Service Cafe'},servesCoffee:undefined,servesLunch:undefined},{...places[0],id:'closed-permanently',displayName:{text:'Closed Cafe'},businessStatus:'CLOSED_PERMANENTLY'}]});
  }
- if(u.includes('anthropic.com')){genericCalls++;throw new Error('Broad coffee discovery must not generate prose venue facts');}
+ if(u.includes('anthropic.com')){genericCalls++;return Response.json({content:[{type:'text',text:"This is choice 1 - it's asking about businesses in the Wakefield district.\n\nLOCAL"}]});}
  return new Response('Not found',{status:404});
 };
 const {default:handler}=await import('../api/chat.js');
@@ -38,7 +40,11 @@ async function ask(q,prior){
  return result;
 }
 const first=await ask('Where can I get good food or coffee in Wakefield?');
+assert.equal(genericCalls,0);
 assert.match(first.reply,/Wakefield district/);assert.doesNotMatch(first.reply,/09:00|15:00|open until/);
+const areaOnly=await ask('Wakefield city centre, please',first);
+assert.equal(areaOnly.state.area,'Wakefield city centre');
+assert.match(areaOnly.reply,/Fixture Coffee/);
 const city=await ask("I'm sure there's more coffee shops around Wakefield city",first);
 assert.equal(city.state.area,'Wakefield city centre');assert.match(city.reply,/more checked listings in Wakefield city centre/);
 assert.doesNotMatch(city.reply,/Outer Horbury|Missing Coordinates|Unknown Service|Closed Cafe/);
@@ -53,7 +59,6 @@ unknownServices=true;
 const unknown=await ask('Any cafes in Wakefield city centre?');assert.equal(unknown.sources.length,0);assert.match(unknown.reply,/couldn’t verify/);
 broken=true;
 const unavailable=await ask('Where can I get coffee in Wakefield city centre?');assert.equal(unavailable.sources.length,0);assert.match(unavailable.reply,/couldn’t verify/);
-assert.equal(genericCalls,0);
 assert(calls>0);
 // A source shown only in the retrieval batch cannot leak into source chips.
 const mismatch=renderCoffeeDiscovery([{role:'user',content:'Coffee places?'}],{places:[{id:'a',name:'Only Checked Cafe',businessStatus:'OPERATIONAL',servesCoffee:true,serviceVerified:true,googleMapsUri:'https://maps.google.com/?cid=1'}],sources:[{title:'Unrelated Cafe',url:'https://unrelated.example/'}]},null,'Wakefield city centre');

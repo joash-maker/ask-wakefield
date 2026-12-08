@@ -1321,6 +1321,9 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const needs = s.needs.length ? s.needs : ["coffee"];
   const requested = s.placeTime;
+  const coffeeStreets = Array.isArray(s.constraints.coffeeStreets)
+    ? s.constraints.coffeeStreets.filter((x: string) => x === "Westgate" || x === "Wood Street")
+    : [];
   const timing =
     requested?.mode === "now"
       ? " open now"
@@ -1339,7 +1342,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, timeConstraint: s.placeTime },
+    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1402,6 +1405,8 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   return base(records, "place-list", "coffee-discovery-v1", {
     strict,
+    coffeeStreets,
+    placeTime: requested,
     coffeeDiscovery: {
       area: s.area,
       hotChocolate: needs.includes("hot_chocolate"),
@@ -1411,7 +1416,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
           ...(s.constraints.coffeeDiscovery?.shownIds || []),
           ...records.map((r: any) => r.id),
         ]),
-      ],
+      ].slice(-40),
     },
     lastIntent: "food.discovery",
   });

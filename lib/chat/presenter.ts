@@ -524,9 +524,16 @@ export function renderResponse(payload: VerifiedPayload) {
     reply = `${r.title} at Trinity Walk is listed open at ${clockLabel(r.fields.minute)} on ${dateLabel(ctx.date)}. The branch lists ${clockLabel(r.fields.opens)} to ${clockLabel(r.fields.closes)}, and the published menu lists hot chocolate. I can’t confirm stock or any last-minute change to hours.` +
       `\n\n[Branch opening hours](${r.sourceUrl}) · [Hot chocolate menu](${r.fields.menuSourceUrl})`;
   } else if (mode === "place-list") {
-    const scope = state.area || "the Wakefield district";
+    const streets = Array.isArray(ctx.coffeeStreets) ? ctx.coffeeStreets : [];
+    const scope = streets.length ? streets.join(" and ") : state.area || "the Wakefield district";
+    const time = ctx.placeTime;
+    const timeDay = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][time?.day];
+    const requestedClock = Number.isInteger(time?.hour) && timeDay
+      ? `${clockLabel(time.hour * 60 + (time.minute || 0))} on ${timeDay}`
+      : "";
+    const timeNote = requestedClock && (time.mode === "after" ? `, with hours extending past ${requestedClock}` : `, listed open at ${requestedClock}`);
     reply = records.length
-      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} in ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : ""}:\n\n` +
+      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${streets.length ? "on" : "in"} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` +
         records
           .map(
             (r) =>
@@ -545,6 +552,10 @@ export function renderResponse(payload: VerifiedPayload) {
       : ctx.strict
         ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
         : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
+    if (!records.length && !ctx.strict && (streets.length || requestedClock || state.operation === "more")) {
+      const what = state.operation === "more" ? "any more coffee shops" : "coffee shops";
+      reply = `I couldn’t verify ${what} ${streets.length ? "on" : "in"} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
+    }
     if (ctx.strict && records.length)
       reply += "\n\n" + records.map(r => `[${r.title} menu](${r.fields.hotChocolateSource})`).join("\n") +
         "\n\nThose are published branch hours, not a guarantee of availability on the day.";
@@ -554,9 +565,11 @@ export function renderResponse(payload: VerifiedPayload) {
         (state.constraints.indoorArea === "Wakefield city centre"
           ? " from Wakefield One or Merchant Gate."
           : ".");
-    question = state.area
-      ? "What time are you thinking of going?"
-      : "Which part of the district would suit you?";
+    question = time
+      ? (state.area ? "Would you like me to try a wider area?" : "")
+      : state.area
+        ? "What time are you thinking of going?"
+        : "Which part of the district would suit you?";
   } else if (mode === "outing-requirements") {
     reply =
       "I still have " +

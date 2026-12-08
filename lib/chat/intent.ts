@@ -9,6 +9,7 @@ import {
   requestedPlaceTimeConstraint,
   outingServices,
 } from "./providers/sourceReaders.js";
+import { resolvePlace } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
 const norm = (s: string) =>
   s
@@ -239,6 +240,7 @@ export async function extractIntentAndDelta(
   }
   const place =
     PLACES.find((p) => (" " + n + " ").includes(" " + norm(p.name) + " ")) ||
+    resolvePlace({name: q.replace(/^(?:what about|how about|tell me about)\s+/i, "")}) ||
     (/\bhaus\b/i.test(q)
       ? PLACES.find((p) => p.name === "Haus Coffee & Plants")
       : null);
@@ -290,8 +292,10 @@ export async function extractIntentAndDelta(
     /^(?:(?:and|so) )?(?:(?:what|how) about )?parking[?!. ]*$/i.test(q)
   )
     delta.topic = topic = "events";
-  if (/\b(?:more|others|another|alternatives)\b/i.test(q) && !delta.selectedId)
+  if (/\b(?:more|others?|another|alternatives)\b/i.test(q) && !delta.selectedId) {
     delta.operation = "more";
+    if (topic === "food") delta.clearSelection = true;
+  }
   if (
     /\b(?:full list|whole list|show all|all again|start again|reset)\b/i.test(q)
   ) {
@@ -429,6 +433,24 @@ export async function extractIntentAndDelta(
     )
   )
     delta.area = null;
+  // Keep street-level food filters separately from the city-wide event area.
+  if (topic === "food") {
+    const streets = [
+      /\bwestgate\b(?!\s+(?:end|station|retail))/i.test(q) ? "Westgate" : "",
+      /\bwood street\b/i.test(q) ? "Wood Street" : "",
+    ].filter(Boolean);
+    if (streets.length) {
+      delta.area = "Wakefield city centre";
+      delta.clearSelection = !delta.selectedId;
+      delta.requirements = {...delta.requirements, coffeeStreets: streets};
+    } else if (
+      delta.area !== undefined ||
+      (delta.operation === "more" && /\bin the whole[?!. ]*$/i.test(q))
+    ) {
+      if (/\bin the whole[?!. ]*$/i.test(q)) delta.area = null;
+      delta.requirements = {...delta.requirements, coffeeStreets: []};
+    }
+  }
   if (
     /what time|when.*(?:start|begin|finish)|starts?|finishes?/i.test(q) &&
     previous.selectedId

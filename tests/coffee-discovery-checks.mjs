@@ -19,20 +19,27 @@ globalThis.fetch=async(url,opts={})=>{
   if(broken)return new Response('Unavailable',{status:503});
   const body=JSON.parse(opts.body);
   if(body.pageSize===1)return Response.json({places:[{location:anchor}]});
+  if (/in (?:Westgate|Wood Street), Wakefield$/.test(body.textQuery)) return Response.json({places:[
+   {...places[0],id:'wood-cafe',googleMapsUri:'https://maps.google.com/?cid=88',displayName:{text:'Wood Street Fixture'},formattedAddress:'12 Wood St, Wakefield WF1 2ED, UK'},
+   {...places[0],id:'westgate-cafe',googleMapsUri:'https://maps.google.com/?cid=89',displayName:{text:'Westgate Fixture'},formattedAddress:'90 Westgate, Wakefield WF1 1EL, UK'},
+   {...places[0],id:'bad-street',displayName:{text:'Wrong Street Fixture'},formattedAddress:'1 Northgate, Wakefield WF1 2ED, UK'},
+   {...places[0],id:'bad-postcode',displayName:{text:'Out of Centre Fixture'},formattedAddress:'1 Westgate, Wakefield WF3 4DW, UK'},
+  ]});
   assert(opts.headers['X-Goog-FieldMask'].includes('servesCoffee'),'Broad discovery must request actual coffee-service evidence');
-  return Response.json({places:[...places.map(p=>unknownServices?{...p,servesCoffee:undefined,servesLunch:undefined}:p),{...places[0],id:'wrong-town',displayName:{text:'Outer Horbury Cafe'},formattedAddress:'Horbury, Wakefield',location:{latitude:53.661,longitude:-1.554}},{...places[0],id:'missing-coordinates',location:undefined,displayName:{text:'Missing Coordinates Cafe'}},{...places[0],id:'unknown-coffee',displayName:{text:'Unknown Service Cafe'},servesCoffee:undefined,servesLunch:undefined},{...places[0],id:'closed-permanently',displayName:{text:'Closed Cafe'},businessStatus:'CLOSED_PERMANENTLY'}]});
+  return Response.json({places:[...places.map(p=>unknownServices?{...p,servesCoffee:undefined,servesLunch:undefined}:p),{...places[0],id:'wrong-town',googleMapsUri:'https://maps.google.com/?cid=51',displayName:{text:'Outer Horbury Cafe'},formattedAddress:'Horbury, Wakefield',location:{latitude:53.661,longitude:-1.554}},{...places[0],id:'missing-coordinates',googleMapsUri:'https://maps.google.com/?cid=52',location:undefined,displayName:{text:'Missing Coordinates Cafe'}},{...places[0],id:'unknown-coffee',displayName:{text:'Unknown Service Cafe'},servesCoffee:undefined,servesLunch:undefined},{...places[0],id:'closed-permanently',displayName:{text:'Closed Cafe'},businessStatus:'CLOSED_PERMANENTLY'}]});
  }
  if(u.includes('anthropic.com')){genericCalls++;return Response.json({content:[{type:'text',text:"This is choice 1 - it's asking about businesses in the Wakefield district.\n\nLOCAL"}]});}
  return new Response('Not found',{status:404});
 };
 const {default:handler}=await import('../api/chat.js');
 let n=0;
-async function ask(q,prior){
+async function ask(q,prior,verification="coffee-discovery-v1"){
  const messages=[...(prior?.messages||[]),{role:'user',content:q}];
  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
  await handler({method:'POST',headers:{origin:'https://www.askwakefield.co.uk','x-forwarded-for':'coffee-discovery-'+ ++n},socket:{},body:{messages,stateToken:prior?.stateToken}},res);
- assert.equal(res.code,200);assert.equal(res.body.verification,'coffee-discovery-v1');assert(res.body.stateToken);
+ assert.equal(res.code,200);assert.equal(res.body.verification,verification);assert(res.body.stateToken);
  const result={...res.body,messages:[...messages,{role:'assistant',content:res.body.reply}]};
+ if(verification!=="coffee-discovery-v1")return result;
  assert.equal(result.sources.length,result.state.resultCards.length);
  for(const card of result.state.resultCards){assert(result.reply.includes(card.name));assert(result.reply.includes(card.address));assert(result.sources.some(s=>s.title.startsWith(card.name+' -')&&s.url===card.url));}
  assert(result.sources.every(s=>!s.url.includes('g_mp')));
@@ -55,6 +62,29 @@ const now=await ask('Which coffee shops are open now in Wakefield city centre?',
 assert.match(now.reply,/listed open now/);assert(now.state.resultCards.every(p=>+p.providerIds[0].split('-').at(-1)%2===0));
 const hours=await ask('What are their Sunday opening hours?',city);
 assert.match(hours.reply,/Sunday: 09:00–15:00/);assert.doesNotMatch(hours.reply,/Monday:/);assert.deepEqual(hours.state.resultCards.map(p=>p.id),city.state.resultCards.map(p=>p.id),'Their hours must keep the previously displayed branches');
+// Replay the exact iPhone sequence through the chat API using signed state.
+const kraft=await ask('Kraft coffee?',first,'named-local-place-v1');
+assert.match(kraft.reply,/KRA:FT Koffee.*12 Wood Street/);
+assert(kraft.sources.some(s=>s.url==='https://experiencewakefield.co.uk/venue/kraft-koffee/'));
+const more=await ask('Any other coffee shops?',kraft);
+assert.equal(more.state.operation,'more');
+assert.doesNotMatch(more.reply,/KRA:FT/);
+assert(more.state.resultCards.length>0);
+assert(more.state.resultCards.every(p=>!first.state.resultCards.some(old=>old.id===p.id)));
+const streets=await ask('Near westgate and wood street',more);
+assert.deepEqual(streets.state.constraints.coffeeStreets,['Westgate','Wood Street']);
+assert.match(streets.reply,/Wood Street Fixture/);assert.match(streets.reply,/Westgate Fixture/);
+assert.doesNotMatch(streets.reply,/Wrong Street|Out of Centre/);
+const ten=await ask('10 am',streets);
+assert.equal(ten.state.placeTime.hour,10);
+assert.match(ten.reply,/listed open at 10am/);
+assert.doesNotMatch(ten.reply,/What time|Wrong Street|Out of Centre/);
+const wide=await ask("I'm sure there are more options for coffee in the whole",ten);
+assert.equal(wide.state.area,null);
+assert.deepEqual(wide.state.constraints.coffeeStreets,[]);
+assert.equal(wide.state.placeTime.hour,10);
+assert.match(wide.reply,/Wakefield district/);
+assert.doesNotMatch(wide.reply,/What time|Westgate Fixture|Wood Street Fixture/);
 unknownServices=true;
 const unknown=await ask('Any cafes in Wakefield city centre?');assert.equal(unknown.sources.length,0);assert.match(unknown.reply,/couldn’t verify/);
 broken=true;

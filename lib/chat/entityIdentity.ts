@@ -13,6 +13,9 @@ export const postcodeOf = (value: unknown) =>
     .match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/)?.[0]
     ?.replace(/\s/g, "") || null;
 const aliases: Record<string, string> = {
+  "kraft coffee": "KRA:FT Koffee",
+  "kraft koffee": "KRA:FT Koffee",
+  "kra ft coffee": "KRA:FT Koffee",
   haus: "Haus Coffee & Plants",
   "haus coffee and plants": "Haus Coffee & Plants",
   "bob berts wakefield": "Bob & Berts, Trinity Walk",

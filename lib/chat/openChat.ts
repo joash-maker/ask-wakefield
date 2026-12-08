@@ -5,6 +5,7 @@ import {
 } from "./composer.ts";
 import { requirementAnswer } from "../chat-requirements.js";
 import { PLACES } from "../askwakefield-places-data.js";
+import { resolvePlace } from "./entityIdentity.ts";
 import { broadCoffeeDiscovery } from "../coffee-discovery.js";
 
 // Any wording is welcome, but the job stays local: help around a visit gets a
@@ -121,7 +122,9 @@ export async function openAnswer(
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
     (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
-    (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state)))
+    (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state) ||
+      resolvePlace({name: question.replace(/^(?:what about|how about|tell me about)\s+/i, "")}) ||
+      (state?.topic === "food" && /^(?:near\b.*\b(?:westgate|wood street)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm))[?!. ]*$/i.test(question.trim()))))
   )
     return null;
   const prompt =

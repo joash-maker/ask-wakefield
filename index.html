@@ -166,7 +166,9 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .assistant-section{padding:12px 12px 0;display:block}
  .assistant-section>.section-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .chat-wrap:not(.chat-active){min-height:0}
- .chat-wrap.chat-active{height:calc(100dvh - 128px - env(safe-area-inset-bottom));min-height:260px}
+ /* Leave room for both mobile bars, including when Safari's toolbar is visible. */
+ .chat-wrap.chat-active{height:calc(100svh - 150px - env(safe-area-inset-bottom));min-height:180px}
+ .chat-wrap.chat-active .chat-header,.chat-wrap.chat-active .input-area,.chat-wrap.chat-active .chat-credit{flex-shrink:0}
  .chat-header{padding:8px 10px}.chat-brand-name{font-size:22px;white-space:nowrap}
  .new-chat-btn span{display:none}.new-chat-btn{padding:5px}.new-chat-btn svg{width:17px;height:17px}
  .chat-wrap:not(.chat-active) .msg-label{display:none}
@@ -174,7 +176,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .msg{max-width:100%}.msg.user{max-width:92%}.msg-text{padding:8px 10px}.result-bubble{padding:0}
  .chip-wide{display:none}
  .chips{padding:6px 9px;gap:5px}.chip{font-size:12px;padding:5px 9px}
- .input-area{position:sticky;bottom:0;padding:7px 9px 4px}
+ .input-area{padding:7px 9px 4px}
  .input-area input{padding:8px}
  .chat-credit{padding:0 9px 6px;font-size:11px}
 }
@@ -482,6 +484,24 @@ var sendBtn = document.getElementById('sendBtn');
 var voiceBtn = document.getElementById('voiceBtn');
 var chipsEl = document.getElementById('chips');
 var chatWrap = document.getElementById('assistant');
+var mobileChat = window.matchMedia('(max-width: 600px)');
+var mobileAlignFrame = 0;
+
+function alignMobileChat() {
+  if (!chatWrap || !mobileChat.matches || document.documentElement.classList.contains('aw-embedded')) return;
+  cancelAnimationFrame(mobileAlignFrame);
+  mobileAlignFrame = requestAnimationFrame(function() {
+    if (!chatWrap.classList.contains('chat-active')) return;
+    var input = inputEl.getBoundingClientRect();
+    var nav = document.querySelector('.mobile-nav');
+    var navTop = nav && nav.offsetHeight ? nav.getBoundingClientRect().top : window.innerHeight;
+    var header = document.querySelector('.site-nav');
+    var headerHeight = header ? header.getBoundingClientRect().height : 0;
+    var chat = chatWrap.getBoundingClientRect();
+    if (input.bottom <= navTop && input.top >= headerHeight) return;
+    window.scrollTo({ top: Math.max(0, window.scrollY + chat.top - headerHeight - 8), behavior: 'instant' });
+  });
+}
 var chatHistory = [];
 // Signed conversation state from the server. Sent back on every turn so
 // follow-ups ("which of those are free?") work even where cookies don't.
@@ -715,11 +735,16 @@ function sendMessage(override) {
   }
 
   if (chatWrap) {
-    var first = !chatWrap.classList.contains('chat-active');
     chatWrap.classList.add('chat-active');
-    if (first && window.matchMedia && window.matchMedia('(max-width: 600px)').matches) {
+    if (mobileChat.matches && !document.documentElement.classList.contains('aw-embedded')) {
+      var keyboardWasOpen = document.activeElement === inputEl;
       inputEl.blur();
-      requestAnimationFrame(function() { chatWrap.scrollIntoView({block:'start'}); });
+      alignMobileChat();
+      // Safari can restore the page scroll when the software keyboard closes.
+      if (keyboardWasOpen) window.setTimeout(function() {
+        var chat = chatWrap.getBoundingClientRect();
+        if (chat.top < window.innerHeight && chat.bottom > 0) alignMobileChat();
+      }, 350);
     }
   }
   // Suggestions belong to the latest answer, not to a later topic's state.
@@ -869,7 +894,7 @@ function sendMsg(text) { sendMessage(text); }
 function askFromDiscover(text) {
   sendMessage(text);
   var assistant = document.getElementById('assistant');
-  if (assistant) {
+  if (assistant && !mobileChat.matches) {
     setTimeout(function() {
       assistant.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -1111,14 +1136,22 @@ function copyEmbed() {
   if (!question) return;
   setTimeout(function() {
     var assistant = document.getElementById('assistant');
-    if (assistant) assistant.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (assistant && !mobileChat.matches) assistant.scrollIntoView({ behavior: 'smooth', block: 'center' });
     sendMsg(question);
     if (history.replaceState) history.replaceState({}, '', window.location.pathname + '#assistant');
   }, 350);
 })();
 
 // Bring back this tab's conversation after a refresh.
-try { restoreChat(); } catch (e) { clearSavedChat(); }
+try {
+  restoreChat();
+  if (chatHistory.length && mobileChat.matches) {
+    // On reload the browser may restore its scroll after the initial layout.
+    window.addEventListener('pageshow', function(event) {
+      if (!event.persisted && window.scrollY < chatWrap.offsetTop) alignMobileChat();
+    }, { once: true });
+  }
+} catch (e) { clearSavedChat(); }
 </script>
 
 

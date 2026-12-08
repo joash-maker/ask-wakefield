@@ -17,7 +17,7 @@ import type {
 import * as readers from "./providers/sourceReaders.js";
 import { asksStillOn } from "./openChat.ts";
 import {isCityGuidePreview} from "../city-guide-preview.js";
-import {readCityVenues,mergeCityVenueEvidence} from "../events/city-venues.js";
+import {readCityVenues,mergeCityVenueEvidence,readTheatreSession} from "../events/city-venues.js";
 import { loadCatalogueWeek } from "../events/catalogue.js";
 import {
   fetchCouncilSeasonalContext,
@@ -198,7 +198,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     ].find((l: any) => normal(l.title) === normal(name));
     source = link?.url;
   }
-  const detail = source
+  const theatre = prior?.fields?.parser === "theatre-session" || prior?.parser === "theatre-session";
+  const session = theatre ? await readTheatreSession(prior) : null;
+  const detail = theatre ? (session?.unavailable ? null : session) : source
     ? await readers.fetchEventDetailContextByUrl(source, name)
     : null;
   if (!detail?.eventDetailCard && !prior)
@@ -263,7 +265,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     sessions.every((x: any) => x.date !== date || x.end <= clockNow);
   const finished = !stillOn && !!detail && !!asked && over(asked);
   const closed =
-    finished ||
+    session?.unavailable === true || finished ||
     (!!detail && !!asked && asked >= today && listed.length > 1 &&
       !listed.includes(asked));
   // A parking question with no day means the next visit that can still happen.
@@ -282,7 +284,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
       dates: selectedDates,
       ...clocks,
       sections:
-        detail?.eventSections || s.constraints.eventFocus?.sections || null,
+        (detail && "eventSections" in detail ? detail.eventSections : null) || s.constraints.eventFocus?.sections || null,
       refreshFailed: !detail,
       performanceStart: raw.performanceStart,
     },
@@ -359,8 +361,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
         selectedId: record.id,
         selectedName: record.title,
         allRecords: [record, ...oldCards],
-        askedDate: asked,
+        askedDate: asked || (session?.unavailable ? record.startDate : null),
         finished,
+        sessionUnavailable: session?.unavailable === true,
         nextDate: next || null,
         nextStart: session?.start || null,
         nextEnd: session?.end || null,
@@ -903,12 +906,22 @@ async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
     },
   );
 }
+function theatreDrinkContext(s: ConversationState) {
+  const card=s.resultCards.find((r:any)=>r.id===s.constraints.eventFocus?.id&&r.entityType==="event"&&r.fields?.parser==="theatre-session");
+  const age=Date.now()-Date.parse(s.constraints.eventFocus?.checkedAt||"");
+  if(!card?.start || !card.venue || !card.startDate || card.startDate<londonCalendar().today || card.fields?.refreshFailed ||
+    !Number.isFinite(age) || age<0 || age>=15*60*1000) return null;
+  const exact=outingTime(s.question,+card.start.slice(0,2)>=12);
+  const before=/\bbefore\b/i.test(s.question)||s.constraints.outing?.plan?.timing==="before";
+  if(exact==null&&!before)return null;
+  return {card, dates:[card.startDate], area:card.venue, start:card.start, end:null, anchorKind:"theatre", exact, before};
+}
 async function outingFood(
   s: ConversationState,
   messages: any[],
 ): Promise<Retrieval | null> {
   const legacy = oldState(s),
-    context = selectedOuting(legacy);
+    context = selectedOuting(legacy) || theatreDrinkContext(s);
   if (!context) return null;
   if (s.restrictions.length)
     return base([], "outing-requirements", "outing-companion-unverified", {
@@ -919,7 +932,7 @@ async function outingFood(
   const services: any = readers.outingServices();
   const age = Date.now() - Date.parse(previous.checkedAt);
   if (
-    !("anchorKind" in context && context.anchorKind === "station") &&
+    !("anchorKind" in context && ["station","theatre"].includes(context.anchorKind)) &&
     (!Number.isFinite(age) || age < 0 || age >= 15 * 60 * 1000)
   ) {
     previous = {
@@ -935,6 +948,8 @@ async function outingFood(
     };
   plan = contextualOutingPlan(s.question, plan, previous);
   if (plan?.intent !== "food_drink") return null;
+  if("anchorKind" in context && context.anchorKind==="theatre" && "before" in context && context.before)
+    plan={...plan,timing:"before"};
   let requested = outingTime(s.question, +context.start.split(":")[0] >= 12);
   if (
     requested == null &&
@@ -1192,7 +1207,7 @@ function publishedFood(
 }
 async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   let working = s;
-  if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s))) {
+  if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s)) && !theatreDrinkContext(s)) {
     const hydrated = await eventDetail(
       { ...s, operation: "hours", selectedId: s.constraints.eventFocus.id },
       messages,
@@ -1206,12 +1221,17 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
         outing: hydrated.context?.outing || s.constraints.outing,
       },
     };
-    if (!selectedOuting(oldState(updated)))
+    if (hydrated.mode==="event-closed") return hydrated;
+    if (!selectedOuting(oldState(updated)) && !theatreDrinkContext(updated))
       return base(
         hydrated.records.filter((r) => r.entityType === "event"),
         "outing-unavailable",
         "outing-context-unavailable",
-        { recordsReplace: false },
+        { recordsReplace: false,
+          eventFocus: hydrated.context?.eventFocus,
+          outing: hydrated.context?.outing,
+          allRecords: hydrated.context?.allRecords || s.resultCards,
+          missingFinish: hydrated.records.some((r:any)=>r.fields?.parser==="theatre-session"&&!r.fields?.refreshFailed&&r.start&&!r.end) },
       );
     working = updated;
   }

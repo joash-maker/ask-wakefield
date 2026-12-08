@@ -260,10 +260,12 @@ export function renderResponse(payload: VerifiedPayload) {
       session = ctx.nextStart
         ? ", " + ctx.nextStart + (ctx.nextEnd ? "–" + ctx.nextEnd : "")
         : "";
-    reply = ctx.finished
+    reply = ctx.sessionUnavailable
+      ? `I can’t confirm that showing of ${r.title} is still available.`
+      : ctx.finished
       ? `${r.title} has finished for today.`
       : `${r.title} isn’t listed as open on ${dateLabel(ctx.askedDate)}.`;
-    reply += ctx.nextDate
+    reply += ctx.sessionUnavailable ? " Check the theatre’s page for other showings." : ctx.nextDate
       ? ` The next listed opening is ${dateLabel(ctx.nextDate)}${session}.`
       : " I couldn’t find a later opening date on its event page.";
     if (r.sourceUrl) reply += `\n\n[Event details](${r.sourceUrl})`;
@@ -544,11 +546,15 @@ export function renderResponse(payload: VerifiedPayload) {
     question =
       "Would you like me to look for an official menu or contact page?";
   } else if (mode === "outing-unavailable") {
-    reply =
-      "I still have " +
-      (records[0]?.title || state.selectedName || "the event") +
-      " as your outing, but I couldn’t refresh its dates and hours. I can’t confirm a drink stop for that time yet.";
-    question = "Would you like me to try refreshing the event again?";
+    if (ctx.missingFinish) {
+      reply = "I still have " + (records[0]?.title || "the show") +
+        " as your outing. I can check before it starts, but I haven’t verified when it finishes.";
+      question = "Shall I look before the show, or is there a specific time you’d like to stop?";
+    } else {
+      reply = "I still have " + (records[0]?.title || state.selectedName || "the event") +
+        " as your outing, but I couldn’t refresh its dates and hours. I can’t confirm a drink stop for that time yet.";
+      question = "Would you like me to try refreshing the event again?";
+    }
   } else if (mode === "outing-food") {
     const anchor = ctx.anchor,
       plan = ctx.plan || { needs: ["coffee"], timing: "during" },

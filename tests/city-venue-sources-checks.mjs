@@ -70,3 +70,11 @@ try {
   assert.match(res.body.error,/read-only city guide preview/);
  }
 } finally {globalThis.fetch=fetchBefore;}
+const {readTheatreSession}=await import('../lib/events/city-venues.js');
+const current=await readTheatreSession(tr[1],async()=>theatreDetail);
+assert.equal(current.eventDetailCard.startTime,'19:00');
+assert.deepEqual(current.eventDetailCard.dates,[day.start]);
+assert.equal(current.eventDetailCard.endTime,null);
+assert.deepEqual(await readTheatreSession(tr[2],async()=>theatreDetail),{unavailable:true});
+assert.deepEqual(await readTheatreSession({...tr[1],startTime:'18:00'},async()=>theatreDetail),{unavailable:true});
+assert.equal(await readTheatreSession({...tr[1],sourceUrl:'https://example.com/events/story'},async()=>{throw Error('off site');}),null);

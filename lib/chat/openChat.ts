@@ -7,7 +7,7 @@ import { requirementAnswer } from "../chat-requirements.js";
 import { PLACES } from "../askwakefield-places-data.js";
 import { placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { foodLocationReply } from "./foodLocation.ts";
-import { datedLeisureRequest } from "../event-request-policy.js";
+import { childAges, datedLeisureRequest, isLeisureDiscovery } from "../event-request-policy.js";
 import { broadCoffeeDiscovery } from "../coffee-discovery.js";
 
 // Any wording is welcome, but the job stays local: help around a visit gets a
@@ -127,6 +127,7 @@ export async function openAnswer(
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
     datedLeisureRequest(question) ||
+    (state?.topic === "events" && state.family && (childAges(question, true).length || isLeisureDiscovery(question))) ||
     (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
     (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state) ||
       foodLocationReply(question, state) ||

@@ -54,11 +54,12 @@ assert.match(standalone.reply,/dates vary/);
 outage=true;
 const unavailable=await ask('What can we do with the kids this week?');
 assert.match(unavailable.reply,/event pages could not be read/);
-assert.equal(unavailable.sources.length,0);
+assert.match(unavailable.reply,/Free places to try/);
+assert(unavailable.sources.every(s=>/\/for-families\/|\/thornes-park$/.test(s.url)));
 const emptyFollow=await ask('For the October half term',unavailable.messages,unavailable.stateToken);
 assert.match(emptyFollow.reply,/could not confirm children/);
 assert.doesNotMatch(emptyFollow.reply,/missing price|particular weekday/);
-assert.equal(emptyFollow.sources.length,0);
+assert(emptyFollow.sources.every(s=>/\/for-families\/|\/thornes-park$/.test(s.url)));
 assert.equal(modelCalls,0);
 // Preview enables the general responder: reproduce the exact phone prompts
 // with the same would-be model leaks and verify it is never called.
@@ -88,6 +89,7 @@ outage=true;
 const unavailableSaturday=await ask('A place to take the kids on Saturday');
 assert.doesNotMatch(unavailableSaturday.reply,/Choice: 2|General AI answer|Saturday Family Crafts/);
 assert.match(unavailableSaturday.reply,/Some event pages could not be read/);
+assert.match(unavailableSaturday.reply,/not scheduled events/);
 assert.equal(modelCalls,0,'Dated family lookups must bypass the general model even during a source outage.');
 
 console.log('Weekly family checks passed: exact-page suitability, exclusions, signed half-term/day context, dates clarification and no model fallback.');

@@ -40,6 +40,17 @@ async function ask(q,prior){
  return {...res.body,messages:[...messages,{role:'assistant',content:res.body.reply}]};
 }
 const q="What can I do with two children aged 5 and 7 in Wakefield city centre this Saturday afternoon, 12 December 2026? Give me two options with times, prices and official links.";
+const weeklyBudget=await ask('What free or low-cost things can families do in Wakefield this week?');
+assert.match(weeklyBudget.reply,/Family Fun at Wakefield Museum/);
+assert(weeklyBudget.sources.some(s=>s.url===museum));
+const ageFollowup=await ask('Anything or fun activities for kids 4 and 7 years old',weeklyBudget);
+assert.deepEqual(ageFollowup.state.ages,[4,7]);
+assert.match(ageFollowup.reply,/Family Fun at Wakefield Museum/);
+assert.doesNotMatch(ageFollowup.reply,/General AI answer/);
+const younger=await ask('Activities for kids 2 and 7 years old',weeklyBudget);
+assert.deepEqual(younger.state.ages,[2,7]);
+assert.doesNotMatch(younger.reply,/Family Fun at Wakefield Museum/);
+assert.match(younger.reply,/Free places to try for ages 2 and 7/);
 const family=await ask(q);
 assert.match(family.reply,/Family Fun at Wakefield Museum[\s\S]*11:00–15:00 · Free · Ages 3\+/);
 assert.match(family.reply,/Beauty and the Beast 2026[\s\S]*14:30 · Price not confirmed/);

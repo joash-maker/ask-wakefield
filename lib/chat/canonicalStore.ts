@@ -579,6 +579,9 @@ async function events(
     !specificCityDay &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
+  const museumWeek = s.family && !cityEnabled && (!s.area || s.area === "Wakefield city centre")
+    ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null)
+    : null;
   let cityCoveragePartial = false;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
@@ -667,6 +670,8 @@ async function events(
       }
     }
   }
+  const museum = await museumWeek;
+  if (museum?.events.length) raw = mergeCityVenueEvidence(museum.events,raw);
   // Narrow to the city before the shortlist is capped, so district events
   // cannot crowd city ones out of it.
   if (s.area === "Wakefield city centre")
@@ -859,6 +864,9 @@ async function events(
         cityCoveragePartial,
         datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
+        familyVisitIdeas: s.family && !s.paidOnly && !s.includeCategories.length &&
+          (!s.area || s.area === "Wakefield city centre") &&
+          !/\b(?:wheelchair|accessible|dogs?|live (?:music|events))\b/i.test(s.question),
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(

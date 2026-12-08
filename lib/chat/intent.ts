@@ -1,7 +1,7 @@
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
 import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
-import { datedLeisureRequest, londonCalendar } from "../event-request-policy.js";
+import { childAges, datedLeisureRequest, londonCalendar } from "../event-request-policy.js";
 import { outingTime } from "../outing-time.js";
 import { selectedOuting, outingParty } from "../outing-companion.js";
 import { contextualOutingPlan, fallbackOutingPlan } from "../outing-planner.js";
@@ -433,8 +433,11 @@ export async function extractIntentAndDelta(
   if (/\b(?:free|no charge|no cost)\b/i.test(q)) delta.freeOnly = true;
   if (/\b(?:paid|ticketed)\b/i.test(q)) delta.paidOnly = true;
   if (/\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q)) delta.family = true;
-  const age = q.match(/\b(?:aged?|ages?)\s+(\d{1,2})\s*(?:and|&)\s*(\d{1,2})/i);
-  if (age) delta.ages = [+age[1], +age[2]];
+  const ages = childAges(q, Boolean(previous.family || delta.family));
+  if (ages.length) {
+    delta.ages = ages;
+    delta.family = true;
+  }
   if (/\b(?:include (?:non.family events|adult events|events for adults)|(?:remove|clear|drop) (?:the )?(?:family|kids?|children.?s) filter|(?:not|no longer) (?:just |only )?for (?:the )?(?:kids?|children)|(?:all|any) ages welcome isn.t (?:needed|required))\b/i.test(q)) {
     delta.family = false;
     delta.ages = [];

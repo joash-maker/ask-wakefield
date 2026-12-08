@@ -291,7 +291,19 @@ export function renderResponse(payload: VerifiedPayload) {
     }
     if (ctx.nextMatch && !ctx.unsupported && !state.family)
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
-    question =
+    const visitIdeas = !records.length && !ctx.unsupported && ctx.familyVisitIdeas;
+    if (visitIdeas) {
+      const museumUrl = "https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/for-families/";
+      const parkUrl = "https://www.wakefield.gov.uk/parks-countryside-and-outdoor-spaces/parks/thornes-park";
+      const who = state.ages.length ? " for ages " + new Intl.ListFormat("en-GB").format(state.ages.map(String)) : "";
+      reply += "\n\n**Free places to try" + who + "** (not scheduled events)\n" +
+        `**Wakefield Museum:** indoor trails and hands-on displays. [Visiting with children](${museumUrl})\n` +
+        (!state.area ? `**Thornes Park:** a playground with equipment for younger and older children. [Play area details](${parkUrl})\n` : "") +
+        "\nCheck the venue information before you set off. I haven’t confirmed opening for a particular time.";
+      sources.push({title:"Wakefield Museum: visiting with children",url:museumUrl});
+      if (!state.area) sources.push({title:"Thornes Park: Wakefield Council",url:parkUrl});
+    }
+    question = visitIdeas ? "" :
       state.weekday || state.timeWindow || ctx.datedDistrictCards
         ? records.length
           ? "Would you like a closer look at one of these events?"

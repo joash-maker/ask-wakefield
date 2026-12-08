@@ -645,6 +645,7 @@ export function renderResponse(payload: VerifiedPayload) {
         / Check the event page for individual session dates and times\./g,
         "",
       );
+    if (ctx.cityCoveragePartial && !ctx.unsupported) reply += "\n\nI couldn’t fully check every venue, so there may be other events.";
     if (sessionNote)
       reply +=
         "\n\nCheck the event page for individual session dates and times.";

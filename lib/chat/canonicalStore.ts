@@ -16,6 +16,8 @@ import type {
 } from "./types.ts";
 import * as readers from "./providers/sourceReaders.js";
 import { asksStillOn } from "./openChat.ts";
+import {isCityGuidePreview} from "../city-guide-preview.js";
+import {readCityVenues,mergeCityVenueEvidence} from "../events/city-venues.js";
 import { loadCatalogueWeek } from "../events/catalogue.js";
 import {
   fetchCouncilSeasonalContext,
@@ -128,6 +130,18 @@ const marketUrls: Record<string, string> = {
 // a local residents' guide (updated 31 October 2026) and The Hepworth.
 // Checked by hand on 28 November 2026 and expires with the market.
 function reviewedParking(record: CanonicalRecord) {
+  if (record.fields.sections?.parking?.length) return null;
+  if (record.venue === "Theatre Royal Wakefield") return {
+    parking: ["The theatre lists Merchant Gate Multi-Storey (WF1 2QN) and Unity House (WF1 1ED) among its closest car parks. Check the car park’s current charges and opening hours before you go."],
+    parkingLinks: [
+      {title:"Theatre Royal Wakefield getting here",url:"https://www.theatreroyalwakefield.co.uk/visiting/getting-here"},
+      {title:"Council car parks in Wakefield",url:"https://www.wakefield.gov.uk/roads-and-travel/parking/car-parks-across-the-district/car-parks-in-wakefield"}
+    ],
+  };
+  if (record.venue === "The Hepworth Wakefield") return {
+    parking: ["The gallery’s car park is on Thornes Lane (WF1 5QJ). The gallery also lists Blue Badge spaces on Gallery Walk (WF1 5AW). Check the venue page for charges and restrictions."],
+    parkingLinks: [{title:"The Hepworth Wakefield getting here",url:"https://hepworthwakefield.org/your-visit/getting-here/"}],
+  };
   if (
     record.title !== "Tileyard North Christmas Market" ||
     record.fields.sections?.parking?.length ||
@@ -530,6 +544,7 @@ async function events(
   const follow =
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
+  let cityCoveragePartial = false;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
   if (follow)
@@ -537,7 +552,9 @@ async function events(
       .filter((c: any) => c.entityType === "event")
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
-    const catalogue = await loadCatalogueWeek(window);
+    const cityPreview = isCityGuidePreview();
+    // This preview neither depends on nor touches the production spreadsheet.
+    const catalogue = cityPreview ? null : await loadCatalogueWeek(window);
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
       // catalogue answer would otherwise leave out the Christmas markets. A
@@ -574,7 +591,7 @@ async function events(
       ];
       provenance = "weekly-catalogue-v1";
     } else {
-      const [experience, wx, council, tileyard, supplement] = await Promise.all(
+      const [experience, wx, council, tileyard, supplement, city] = await Promise.all(
         [
           readers.fetchExperienceWakefieldEventsContext(),
           readers.fetchWxWhatsOnContext(),
@@ -593,6 +610,8 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
+          s.area === "Wakefield city centre" && (process.env.AW_CITY_VENUES === "true" || cityPreview)
+            ? readCityVenues(window) : null,
         ],
       );
       raw = [
@@ -602,6 +621,10 @@ async function events(
         ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
         ...(supplement || []),
       ];
+      if(city){
+        raw=mergeCityVenueEvidence(city.events,raw);
+        cityCoveragePartial=city.partial||!wx;
+      }
     }
   }
   // Narrow to the city before the shortlist is capped, so district events
@@ -789,6 +812,7 @@ async function events(
         nextMatch,
         liveMusicToo,
         alsoRunning,
+        cityCoveragePartial,
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(

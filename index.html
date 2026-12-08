@@ -1015,13 +1015,18 @@ function appendCopyLink(label, url, seen, parts) {
 }
 
 function plainTextFromNode(node, seen, parts) {
-  if (node.nodeType === 1 && node.matches('button, summary')) return;
   if (!node) return;
   if (node.nodeType === 3) {
     parts.push(node.textContent);
     return;
   }
-  if (node.nodeType !== 1) return;
+  if (node.nodeType !== 1 || node.tagName === 'BUTTON') return;
+  // A collapsed listing group is still part of the conversation; the
+  // "Show more" control itself is not.
+  if (node.tagName === 'SUMMARY') {
+    if (node.textContent.trim() === 'Also running') parts.push('\n\nAlso running\n');
+    return;
+  }
   if (node.classList && node.classList.contains('source-link')) {
     var title = node.querySelector('span');
     appendCopyLink(title ? title.textContent : node.textContent, node.href, seen, parts);
@@ -1036,8 +1041,10 @@ function plainTextFromNode(node, seen, parts) {
     parts.push('\n');
     return;
   }
+  var card = node.tagName === 'ARTICLE';
+  if (card) parts.push('\n');
   for (var i = 0; i < node.childNodes.length; i++) plainTextFromNode(node.childNodes[i], seen, parts);
-  if (node.tagName === 'DIV' || node.tagName === 'P') parts.push('\n');
+  if (card || node.tagName === 'DIV' || node.tagName === 'P' || /^H[1-6]$/.test(node.tagName)) parts.push('\n');
 }
 
 function sourcesAfterMessage(msg) {

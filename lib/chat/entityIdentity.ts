@@ -14,6 +14,7 @@ export const postcodeOf = (value: unknown) =>
     ?.replace(/\s/g, "") || null;
 // These descriptions were checked against the corresponding branch pages.
 export const placeReasons: Record<string, {text: string, source?: string}> = {
+  "AW-001": { text: "A local roastery and espresso bar." },
   "AW-028": { text: "Speciality coffee just outside Wakefield Westgate station.", source: "https://experiencewakefield.co.uk/venue/on-track-coffee/" },
   "AW-031": { text: "Speciality coffee and fresh bakes from independent suppliers." },
   "AW-032": { text: "An independent speciality coffee shop that also sells plants." },

@@ -604,9 +604,13 @@ export function renderResponse(payload: VerifiedPayload) {
         (state.constraints.indoorArea === "Wakefield city centre"
           ? " from Wakefield One or Merchant Gate."
           : ".");
-    question = time
-      ? (state.area ? "Would you like me to try a wider area?" : "")
-      : state.area
+    if (ctx.streetFallback && records.length)
+      reply += "\n\nThese listings don’t confirm opening hours.";
+    question = !records.length && streets.length
+      ? "Would you like me to check nearby streets?"
+      : time
+        ? (state.area ? "Would you like me to try a wider area?" : "")
+        : state.area
         ? "What time are you thinking of going?"
         : "Which part of the district would suit you?";
   } else if (mode === "outing-requirements") {

@@ -34,7 +34,7 @@ import {
 import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { PLACES } from "../askwakefield-places-data.js";
-import { foodStreets } from "./foodLocation.ts";
+import { foodStreets, onFoodStreet } from "./foodLocation.ts";
 import { placeReasons, selectedLocalPlace } from "./entityIdentity.ts";
 import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
@@ -1391,6 +1391,41 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   records = records.filter((r: any) =>
     needs.every((n) => r.services.includes(n)),
   );
+  let streetFallback = false;
+  if (!records.length && coffeeStreets.length && s.area && !strict &&
+      !requested && !s.weekday && !s.timeWindow &&
+      !/\b(?:open|closed|hours|today|tomorrow|tonight|weekend)\b/i.test(s.question) &&
+      s.operation !== "hours" && s.restrictions.length === 0) {
+    // If the street-specific provider search misses, reuse recent, already
+    // checked cards in this chat. Never reuse them as opening-hours evidence.
+    const now = Date.now();
+    const sameStreet = (r: {address?: string | null; postcode?: string | null}) =>
+      onFoodStreet([r.address, r.postcode].filter(Boolean).join(", "), coffeeStreets, s.area!);
+    const closed = new Set<string>((context?.places || [])
+      .filter((p: any) => /^CLOSED/.test(p.businessStatus || ""))
+      .map((p: any) => canonicalise({...p,title:p.name},"place").id));
+    const seen = new Map<string, CanonicalRecord>();
+    for (const r of s.resultCards) {
+      const age = now - Date.parse(r.checkedAt);
+      if (r.entityType !== "place" || !r.sourceUrl || !sameStreet(r) ||
+          !Number.isFinite(age) || age < 0 || age > 10 * 60 * 1000 ||
+          closed.has(r.id) || !needs.every(n => r.services?.includes(n))) continue;
+      seen.set(r.id, {...r, openingHours:null});
+    }
+    if (needs.length === 1 && needs[0] === "coffee") {
+      // Small, reviewed catalogue of branch/service facts (not hours).
+      // Review: 8 Dec 2026, operator's site or Experience Wakefield listing.
+      const reviewedStreetCafes = new Set(["AW-001", "AW-031", "AW-032", "AW-035"]);
+      for (const p of PLACES) {
+        if (!reviewedStreetCafes.has(p.id) || !sameStreet(p)) continue;
+        const r = canonicalise({...p, title:p.name, sourceUrl:p.source,
+          openingHours:null, services:["coffee"], sourceTitle:p.name + " - published venue listing"}, "place");
+        if (!seen.has(r.id) && !closed.has(r.id)) seen.set(r.id, r);
+      }
+    }
+    records = [...seen.values()];
+    streetFallback = records.length > 0;
+  }
   if (s.operation === "more")
     records = records.filter(
       (r: any) => !s.constraints.coffeeDiscovery?.shownIds?.includes(r.id),
@@ -1420,6 +1455,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   return base(records, "place-list", "coffee-discovery-v1", {
     strict,
     coffeeStreets,
+    streetFallback,
     placeTime: requested,
     coffeeDiscovery: {
       area: s.area,

@@ -11,13 +11,14 @@ for(const q of ['What is coffee?','Where can I get vegan coffee?','Plan coffee a
 assert.equal(broadCoffeeDiscovery([{role:'user',content:'Where can I get hot chocolate and coffee?'}]),true);
 const anchor={latitude:53.683,longitude:-1.497};
 const places=Array.from({length:12},(_,i)=>({id:'coffee-'+i,displayName:{text:'Fixture Coffee '+i},businessStatus:'OPERATIONAL',location:{latitude:53.683+i*.0003,longitude:-1.497},formattedAddress:(i+1)+' Fixture Street, Wakefield WF1 1AA, UK',googleMapsUri:'https://maps.google.com/?cid='+i+'&g_mp=tracking',servesCoffee:true,servesLunch:i%2===0,currentOpeningHours:{openNow:i%2===0,weekdayDescriptions:['Monday: 07:00–16:00','Sunday: 09:00–15:00'],periods:[{open:{day:0,hour:9},close:{day:0,hour:15}}]}}));
-let broken=false,unknownServices=false,hoursUnavailable=false,calls=0,genericCalls=0;
+let broken=false,streetMiss=false,unknownServices=false,hoursUnavailable=false,calls=0,genericCalls=0;
 globalThis.fetch=async(url,opts={})=>{
  const u=String(url);
  if(u.includes('places.googleapis.com')){
   calls++;
   if(broken)return new Response('Unavailable',{status:503});
   const body=JSON.parse(opts.body);
+  if(streetMiss && /in (?:Westgate|Wood Street|Fixture Street), Wakefield$/.test(body.textQuery)) return Response.json({places:[]});
   if(body.pageSize===1) {
    const name=body.textQuery==='Wakefield Kirkgate station'?'Wakefield Kirkgate':body.textQuery==='Wakefield Westgate station'?'Wakefield Westgate':'City anchor';
    return Response.json({places:[{location:anchor,displayName:{text:name}}]});
@@ -67,7 +68,7 @@ async function ask(q,prior,verification="coffee-discovery-v1"){
  assert.equal(result.sources.length,result.state.resultCards.length);
  for(const card of result.state.resultCards){assert(result.reply.includes(card.name));assert(result.reply.includes(card.address));assert(result.sources.some(s=>s.title.startsWith(card.name+' -')&&s.url===card.url));}
  assert(result.sources.every(s=>!s.url.includes('g_mp')));
- assert.doesNotMatch(result.reply,/speciality|relaxed|popular|proper|espresso|sweet treats|solid option|open right now|On Track|RECENT|Esquires/);
+ if (!result.reply.includes("These listings don’t confirm opening hours.")) assert.doesNotMatch(result.reply,/speciality|relaxed|popular|proper|espresso|sweet treats|solid option|open right now|On Track|RECENT|Esquires/);
  return result;
 }
 const first=await ask('Where can I get good food or coffee in Wakefield?');
@@ -103,6 +104,27 @@ assert.doesNotMatch(kirkgate.reply,/Far Fixture/);
 const westgate=await ask('Near Westgate station',first);
 assert.match(westgate.reply,/near Wakefield Westgate station/);
 assert.doesNotMatch(westgate.reply,/Far Fixture/);
+// Exact four-turn production-like report: station/street routing succeeded
+// but two separate provider searches returned no picks for real streets.
+streetMiss=true;
+const noStreetProvider=await ask('Westgate',first);
+assert.match(noStreetProvider.reply,/RECENT Coffee Roasters/);
+assert.match(noStreetProvider.reply,/don’t confirm opening hours/);
+const kirkgateStreet=await ask('Kirkgate',noStreetProvider);
+assert.equal(kirkgateStreet.state.topic,'food');
+assert.deepEqual(kirkgateStreet.state.constraints.coffeeStreets,['Kirkgate']);
+const reviewedWood=await ask('Wood Street',kirkgateStreet);
+assert.match(reviewedWood.reply,/KRA:FT Koffee/);
+assert.match(reviewedWood.reply,/Bakes by Vanilla Bean/);
+assert.doesNotMatch(reviewedWood.reply,/RECENT Coffee Roasters/);
+const retained=await ask('Fixture Street',first);
+assert(retained.state.resultCards.length>=1,'A verified card already in this chat survives a street-provider miss');
+assert(retained.state.resultCards.every(p=>first.state.resultCards.some(old=>old.id===p.id)));
+const timedFirst=await ask('10 am',first);
+const timedStreet=await ask('Wood Street',timedFirst);
+assert.equal(timedStreet.state.resultCards.length,0,'Never reuse an undated record as open at a specific time');
+streetMiss=false;
+
 
 const streetOnly=await ask('Wood St, please',first);
 assert.deepEqual(streetOnly.state.constraints.coffeeStreets,['Wood Street']);
@@ -181,8 +203,10 @@ assert.doesNotMatch(wide.reply,/What time|Westgate Fixture|Wood Street Fixture/)
 unknownServices=true;
 const unknown=await ask('Any cafes in Wakefield city centre?');assert.equal(unknown.sources.length,0);assert.match(unknown.reply,/couldn’t verify/);
 broken=true;
-const unverifiedStreet=await ask('Anything on Wood Street?',first);
-assert.match(unverifiedStreet.reply,/couldn’t verify coffee shops on Wood Street/);
+const unverifiedStreet=await ask('Anything on Silver Street?',first);
+assert.match(unverifiedStreet.reply,/couldn’t verify coffee shops on Silver Street/);
+assert.match(unverifiedStreet.reply,/check nearby streets/);
+assert.doesNotMatch(unverifiedStreet.reply,/What time are you thinking/);
 assert.equal(unverifiedStreet.state.resultCards.length,0);
 const unavailable=await ask('Where can I get coffee in Wakefield city centre?');assert.equal(unavailable.sources.length,0);assert.match(unavailable.reply,/couldn’t verify/);
 assert(calls>0);

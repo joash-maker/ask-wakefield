@@ -1,7 +1,7 @@
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
 import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
-import { isLeisureDiscovery, londonCalendar } from "../event-request-policy.js";
+import { datedLeisureRequest, londonCalendar } from "../event-request-policy.js";
 import { outingTime } from "../outing-time.js";
 import { selectedOuting, outingParty } from "../outing-companion.js";
 import { contextualOutingPlan, fallbackOutingPlan } from "../outing-planner.js";
@@ -195,17 +195,12 @@ export async function extractIntentAndDelta(
   )
     needs.push("food");
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
-  const datedLeisure = isLeisureDiscovery(q) &&
-    /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|afternoon|morning|evening|\d{1,2} [a-z]+ 20\d{2})\b/i.test(q);
+  const datedLeisure = datedLeisureRequest(q);
   const isEvent =
     datedLeisure ||
     christmasMarkets ||
-    /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(
-      q,
-    ) ||
-    music ||
-    (isLeisureDiscovery(q) &&
-      /this week|next week|weekend|today|tomorrow|half.term/i.test(q));
+    /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(q) ||
+    music;
   const isGuide =
     /rainy day|wet weather|indoor activities|coffee.*books.*art|three hours.*(?:books|art)|plan.*(?:museum|gallery|cathedral)/i.test(
       q,

@@ -7,6 +7,7 @@ import { requirementAnswer } from "../chat-requirements.js";
 import { PLACES } from "../askwakefield-places-data.js";
 import { placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { foodLocationReply } from "./foodLocation.ts";
+import { datedLeisureRequest } from "../event-request-policy.js";
 import { broadCoffeeDiscovery } from "../coffee-discovery.js";
 
 // Any wording is welcome, but the job stays local: help around a visit gets a
@@ -51,8 +52,11 @@ export function checkOpenReply(
   if (!reply.trim()) return "empty";
   if (reply.length > 4000) return "too-long";
   // Routing tokens and their explanations are not visitor-facing answers.
+  const firstLine = reply.trimStart().split(/\r?\n/, 1)[0].replace(/^["`*_]+|["`*_]+$/g, "").trim();
   if (/^\s*["`*_]*\s*(?:LOCAL|REDIRECT)\s*["`*_.!]*[ \t]*$/im.test(reply) ||
-      /^\s*(?:(?:this|that) (?:is|would be) |(?:the )?(?:answer|classification|category) (?:is|would be) )?\s*["`*_]*(?:choice|option)\s+[1-4]\b/i.test(reply))
+      /^(?:(?:this|that) (?:is|would be) |(?:the )?(?:answer|classification|category) (?:is|would be) )?(?:choice|option|classification|category)\s*[:#-]?\s*[1-4]\b/i.test(firstLine) ||
+      /^[1-4][.)]?\s*$/.test(firstLine) ||
+      /^(?:this|that) is (?:a )?(?:request|query|question) (?:for|about|to)\b/i.test(firstLine))
     return "routing-note";
   if (/\b(?:https?:\/\/|www\.)/i.test(reply)) return "link";
   // Event questions the model could not place belong to the listings, so it
@@ -108,7 +112,7 @@ export const asksStillOn = (question: string) =>
     question,
   );
 export const obviouslyLocal = (question: string) =>
-  OBVIOUS.test(question.trim());
+  OBVIOUS.test(question.trim()) || datedLeisureRequest(question);
 
 export async function openAnswer(
   messages: any[],
@@ -122,6 +126,7 @@ export async function openAnswer(
   if (
     !openChatEnabled(env) ||
     requirementAnswer(question, state) ||
+    datedLeisureRequest(question) ||
     (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
     (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state) ||
       foodLocationReply(question, state) ||

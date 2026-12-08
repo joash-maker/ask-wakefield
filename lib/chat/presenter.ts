@@ -244,12 +244,17 @@ export function renderResponse(payload: VerifiedPayload) {
     if (ctx.unsupported)
       reply =
         "I cannot verify that extra requirement from the event pages. I’ve kept your original dates and requirements.";
-    if (!records.length && state.family)
-      reply = "I could not confirm children’s suitability for any event" +
-        (state.dateRange ? " for " + dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : "") +
+    if (!records.length && state.family) {
+      const date = state.dateRange;
+      const when = date ? state.weekday ? " for " + dateLabel(dayInRange(state))
+        : date.start === date.end ? " for " + dateLabel(date.start)
+        : " from " + dateLabel(date.from || date.start) + " to " + dateLabel(date.end) : "";
+      reply = (state.freeOnly ? "I couldn’t verify any free events suitable for children" : "I could not confirm children’s suitability for any event") +
+        when +
         (state.timeWindow ? " in the " + state.timeWindow.label : "") +
         (state.area ? " in " + state.area : "") + " from the listings I checked." +
         (ctx.familySourceUnavailable ? " Some event pages could not be read." : "");
+    }
     if (state.family && state.ages.length && records.some(r =>
         r.fields.minAge == null && r.fields.maxAge == null))
       reply += "\n\nThese are advertised for families. I haven’t confirmed a specific age range for every event.";

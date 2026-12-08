@@ -5,10 +5,16 @@ const {openChatEnabled,checkOpenReply,obviouslyLocal,LABEL,REDIRECT,OPEN_PROMPT}
 assert.equal(openChatEnabled({}),false);assert.equal(openChatEnabled({VERCEL_ENV:'production'}),false);
 assert.equal(openChatEnabled({VERCEL_ENV:'preview'}),true);assert.equal(openChatEnabled({VERCEL_ENV:'preview',AI_OPEN_CHAT_ENABLED:'false'}),false);
 assert.equal(checkOpenReply('Whisk eggs, flour and milk.'),null);
+assert.equal(checkOpenReply('2. Bring comfortable shoes.'),null);
 assert.equal(checkOpenReply('See www.example.com'),'link');
 for (const note of [
  "This is choice 1 - it's asking about businesses.\n\nLOCAL",
  "This is choice 1 because it is local.",
+ "2\n\nThis is a request for ideas and suggestions for a family day out.",
+ "Choice: 2\n\nHere are some great spots.",
+ "This is a request for help planning a family visit.",
+ "Category: 2",
+
  "The response is as follows:\n**LOCAL**",
  "Here is my decision:\nREDIRECT",
 ]) assert.equal(checkOpenReply(note),'routing-note');

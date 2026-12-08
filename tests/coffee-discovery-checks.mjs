@@ -18,8 +18,28 @@ globalThis.fetch=async(url,opts={})=>{
   calls++;
   if(broken)return new Response('Unavailable',{status:503});
   const body=JSON.parse(opts.body);
-  if(body.pageSize===1)return Response.json({places:[{location:anchor}]});
-  if (/in (?:Westgate|Wood Street), Wakefield$/.test(body.textQuery)) return Response.json({places:[
+  if(body.pageSize===1) {
+   const name=body.textQuery==='Wakefield Kirkgate station'?'Wakefield Kirkgate':body.textQuery==='Wakefield Westgate station'?'Wakefield Westgate':'City anchor';
+   return Response.json({places:[{location:anchor,displayName:{text:name}}]});
+  }
+  if (body.locationBias && /in (?:Northgate|Westmorland Street), Wakefield$/.test(body.textQuery)) return Response.json({places:[
+   {...places[0],id:'north-cafe',displayName:{text:'Northgate Fixture'},formattedAddress:'18 Northgate, Wakefield WF1 1HE, UK'},
+   {...places[0],id:'westmorland-cafe',displayName:{text:'Westmorland Fixture'},formattedAddress:'9 Westmorland St, Wakefield WF1 1PJ, UK'},
+   {...places[0],id:'off-street',displayName:{text:'Wrong Street Fixture'},formattedAddress:'1 Wood Street, Wakefield WF1 2ED, UK'},
+  ]});
+  if (body.locationBias && /in (?:High Street, Horbury|Horbury)$/.test(body.textQuery)) return Response.json({places:[
+   {...places[0],id:'high-street',displayName:{text:'Horbury Fixture'},formattedAddress:'8 High St, Horbury, Wakefield WF4 5AG, UK'},
+   {...places[0],id:'wrong-town',displayName:{text:'Wrong Town Fixture'},formattedAddress:'8 High St, Normanton WF6 1PY, UK'},
+  ]});
+  if (body.locationBias && /in Ossett$/.test(body.textQuery)) return Response.json({places:[
+   {...places[0],id:'ossett-cafe',displayName:{text:'Ossett Fixture'},formattedAddress:'5 Market Street, Ossett WF5 8BH, UK'},
+   {...places[0],id:'wrong-town',displayName:{text:'Wrong Town Fixture'},formattedAddress:'5 Market Street, Horbury WF4 5AG, UK'},
+  ]});
+  if (body.locationBias && /in Wakefield (?:Kirkgate station|Westgate)$/.test(body.textQuery)) return Response.json({places:[
+   {...places[0],id:'station-cafe',displayName:{text:'Station Fixture'},formattedAddress:'8 Kirkgate, Wakefield WF1 1US, UK'},
+   {...places[0],id:'far-away',displayName:{text:'Far Fixture'},formattedAddress:'5 High St, Horbury WF4 5AG, UK',location:{latitude:53.661,longitude:-1.554}},
+  ]});
+  if (body.locationBias && /in (?:Westgate|Wood Street), Wakefield$/.test(body.textQuery)) return Response.json({places:[
    {...places[0],id:'wood-cafe',googleMapsUri:'https://maps.google.com/?cid=88',displayName:{text:'Wood Street Fixture'},formattedAddress:'12 Wood St, Wakefield WF1 2ED, UK'},
    {...places[0],id:'westgate-cafe',googleMapsUri:'https://maps.google.com/?cid=89',displayName:{text:'Westgate Fixture'},formattedAddress:'90 Westgate, Wakefield WF1 1EL, UK'},
    {...places[0],id:'bad-street',displayName:{text:'Wrong Street Fixture'},formattedAddress:'1 Northgate, Wakefield WF1 2ED, UK'},
@@ -60,6 +80,30 @@ assert.deepEqual(wood.state.constraints.coffeeStreets,['Wood Street']);
 assert.match(wood.reply,/options on Wood Street/);
 assert.match(wood.reply,/Wood Street Fixture/);
 assert.doesNotMatch(wood.reply,/Westgate Fixture|Wrong Street|Fixture Coffee|This week runs/);
+const north=await ask('Anything on Northgate?',first);
+assert.match(north.reply,/options on Northgate/);
+assert.match(north.reply,/Northgate Fixture/);
+assert.doesNotMatch(north.reply,/Westmorland Fixture|Wrong Street/);
+const westmorland=await ask('What about Westmorland St?',north);
+assert.match(westmorland.reply,/Westmorland Fixture/);
+assert.doesNotMatch(westmorland.reply,/Northgate Fixture/);
+const ossett=await ask('In Ossett',westmorland);
+assert.match(ossett.reply,/options in Ossett/);assert.match(ossett.reply,/Ossett Fixture/);
+assert.doesNotMatch(ossett.reply,/Wrong Town/);
+assert.deepEqual(ossett.state.constraints.coffeeStreets,[]);
+const horbury=await ask('How about High Street, Horbury?',ossett);
+assert.match(horbury.reply,/Horbury Fixture/);
+assert.doesNotMatch(horbury.reply,/Wrong Town/);
+const whichStation=await ask('Near the station?',first,'station-choice');
+assert.match(whichStation.reply,/Westgate or Wakefield Kirkgate/);
+const kirkgate=await ask('Kirkgate',whichStation);
+assert.match(kirkgate.reply,/near Wakefield Kirkgate station/);
+assert.match(kirkgate.reply,/Station Fixture/);
+assert.doesNotMatch(kirkgate.reply,/Far Fixture/);
+const westgate=await ask('Near Westgate station',first);
+assert.match(westgate.reply,/near Wakefield Westgate station/);
+assert.doesNotMatch(westgate.reply,/Far Fixture/);
+
 const streetOnly=await ask('Wood St, please',first);
 assert.deepEqual(streetOnly.state.constraints.coffeeStreets,['Wood Street']);
 const foodAtTime=await ask('10 am',first);

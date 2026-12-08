@@ -9,8 +9,9 @@ import {
   requestedPlaceTimeConstraint,
   outingServices,
 } from "./providers/sourceReaders.js";
-import { foodStreetReply, placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
+import { placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
+import { foodLocationReply } from "./foodLocation.ts";
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -134,15 +135,20 @@ export async function extractIntentAndDelta(
       ...(visitDate ? {dateRange:visitDate} : {}),
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
-  const streetReply = foodStreetReply(q, previous);
-  if (streetReply.length) return {
+  const foodLocation = foodLocationReply(q, previous);
+  if (foodLocation) return {
     ...delta,
     topic: "food",
-    operation: "filter",
+    operation: foodLocation.askStation ? "clarify" : "filter",
     reference: true,
     clearSelection: true,
-    area: "Wakefield city centre",
-    requirements: { ...delta.requirements, coffeeStreets: streetReply },
+    area: foodLocation.area,
+    requirements: {
+      ...delta.requirements,
+      coffeeStreets: foodLocation.streets || [],
+      coffeeLocation: foodLocation.station || foodLocation.locality ? foodLocation.area : null,
+      pendingStation: Boolean(foodLocation.askStation),
+    },
   };
   const music =
     /\b(?:music(?:al)?|gigs?|concerts?|live bands?|choirs?|jazz|blues|orchestra)\b/i.test(

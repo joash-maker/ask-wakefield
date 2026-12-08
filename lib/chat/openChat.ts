@@ -5,7 +5,8 @@ import {
 } from "./composer.ts";
 import { requirementAnswer } from "../chat-requirements.js";
 import { PLACES } from "../askwakefield-places-data.js";
-import { foodStreetReply, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
+import { placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
+import { foodLocationReply } from "./foodLocation.ts";
 import { broadCoffeeDiscovery } from "../coffee-discovery.js";
 
 // Any wording is welcome, but the job stays local: help around a visit gets a
@@ -123,7 +124,7 @@ export async function openAnswer(
     requirementAnswer(question, state) ||
     (state?.constraints?.eventFocus?.offerDate && acceptsOffer(question)) ||
     (!lost && (obviouslyLocal(question) || broadCoffeeDiscovery(messages, state) ||
-      foodStreetReply(question, state).length ||
+      foodLocationReply(question, state) ||
       (selectedLocalPlace(state) && (shortPlaceDay.test(question.trim()) || placeParkingFollowup.test(question.trim()))) ||
       resolvePlace({name: question.replace(/^(?:what about|how about|tell me about)\s+/i, "")}) ||
       (state?.topic === "food" && /^(?:near\b.*\b(?:westgate|wood street)\b|\d{1,2}(?::\d{2})?\s*(?:am|pm))[?!. ]*$/i.test(question.trim()))))

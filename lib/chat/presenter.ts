@@ -566,6 +566,7 @@ export function renderResponse(payload: VerifiedPayload) {
   } else if (mode === "place-list") {
     const streets = Array.isArray(ctx.coffeeStreets) ? ctx.coffeeStreets : [];
     const scope = streets.length ? streets.join(" and ") : state.area || "the Wakefield district";
+    const relation = streets.length ? "on" : / station$/i.test(scope) ? "near" : "in";
     const time = ctx.placeTime;
     const timeDay = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][time?.day];
     const requestedClock = Number.isInteger(time?.hour) && timeDay
@@ -573,7 +574,7 @@ export function renderResponse(payload: VerifiedPayload) {
       : "";
     const timeNote = requestedClock && (time.mode === "after" ? `, with hours extending past ${requestedClock}` : `, listed open at ${requestedClock}`);
     reply = records.length
-      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${streets.length ? "on" : "in"} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` +
+      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` +
         records
           .map(
             (r) => [
@@ -592,7 +593,7 @@ export function renderResponse(payload: VerifiedPayload) {
         : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
     if (!records.length && !ctx.strict && (streets.length || requestedClock || state.operation === "more")) {
       const what = state.operation === "more" ? "any more coffee shops" : "coffee shops";
-      reply = `I couldn’t verify ${what} ${streets.length ? "on" : "in"} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
+      reply = `I couldn’t verify ${what} ${relation} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
     }
     if (ctx.strict && records.length)
       reply += "\n\n" + records.map(r => `[${r.title} menu](${r.fields.hotChocolateSource})`).join("\n") +

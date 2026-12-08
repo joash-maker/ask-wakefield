@@ -34,6 +34,7 @@ import {
 import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { PLACES } from "../askwakefield-places-data.js";
+import { foodStreets } from "./foodLocation.ts";
 import { placeReasons, selectedLocalPlace } from "./entityIdentity.ts";
 import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
@@ -1335,9 +1336,8 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const needs = s.needs.length ? s.needs : ["coffee"];
   const requested = s.placeTime;
-  const coffeeStreets = Array.isArray(s.constraints.coffeeStreets)
-    ? s.constraints.coffeeStreets.filter((x: string) => x === "Westgate" || x === "Wood Street")
-    : [];
+  const coffeeStreets = foodStreets(s.constraints.coffeeStreets);
+  const coffeeLocation = s.area && s.area === s.constraints.coffeeLocation ? s.area : null;
   const timing =
     requested?.mode === "now"
       ? " open now"
@@ -1356,7 +1356,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets },
+    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1399,7 +1399,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     records = records.filter((r: any) => s.viewIds.includes(r.id));
   records = records.slice(0, 5);
   if (
-    !strict && !records.length && !coffeeStreets.length &&
+    !strict && !records.length && !coffeeStreets.length && !coffeeLocation &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {

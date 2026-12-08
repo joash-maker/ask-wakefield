@@ -23,17 +23,6 @@ export function selectedLocalPlace(state: any) {
   if (state?.topic !== "food") return undefined;
   return resolvePlace({id: state.selectedId, name: state.selectedName});
 }
-// "Anything on Wood Street?" can mean events in a fresh chat. In a food
-// conversation it answers the location question. Only match a location-only
-// follow-up: explicit event requests still use the event route.
-export function foodStreetReply(question: string, state: any): string[] {
-  if (state?.topic !== "food" || !state.constraints?.coffeeDiscovery ||
-      state.constraints.eventFocus || state.constraints.outing?.anchor) return [];
-  const q = identityText(question);
-  const m = q.match(/^(?:(?:and|so) )?(?:(?:anything(?: else)?|what about|how about) )?(?:(?:on|near|around|by|in) )?(wood (?:street|st)|westgate)(?: (?:and|or) (wood (?:street|st)|westgate))?(?: please)?$/);
-  if (!m) return [];
-  return [...new Set(m.slice(1).filter(Boolean).map(x => x === "westgate" ? "Westgate" : "Wood Street"))];
-}
 export const placeDay = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)\b/i;
 export const shortPlaceDay = /^(?:(?:and|what about|how about)\s+)?(?:on\s+)?(?:(?:this|next)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)[?!. ]*$/i;
 export const placeParkingFollowup = /^(?:(?:and|what about|how about)\s+)?(?:(?:where (?:\w+ ){0,3}park|is there parking|any parking|parking|car parks?)(?:\s+(?:near(?:by| (?:it|there))|around there|close by|there))?)[?!. ]*$/i;

@@ -83,12 +83,12 @@ assert.equal(await readTheatreSession({...tr[1],sourceUrl:'https://example.com/e
 const RealDate=Date;
 globalThis.Date=class extends RealDate{constructor(...v){super(...(v.length?v:['2026-12-08T17:00:00Z']));}static now(){return Date.parse('2026-12-08T17:00:00Z');}};
 const laterDetail=theatreDetail.replaceAll('12-12-2026','19-12-2026');
-let reads=0;
+let reads=0, parkingReplay=false;
 globalThis.fetch=async input=>{
  const u=String(input);
  if(u.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
  if(u===theatre.url)return new Response(theatreListing.replaceAll('12-17','12-21'));
- if(u===show){reads++;return new Response(laterDetail);}
+ if(u===show){reads++;return new Response(parkingReplay?theatreDetail.replaceAll("Winter Story","Beauty and the Beast 2026"):laterDetail);}
  if(u===hepworth.url)return new Response(hp);
  if(u===rutland.url)return new Response(rm);
  return new Response('',{status:404});
@@ -103,4 +103,35 @@ try{
  assert.match(saturday.reply,/Saturday 19 December 2026/);
  assert.match(saturday.reply,/14:30 or 19:00/);
  assert.doesNotMatch(saturday.reply,/17 December|12 December|10:00|11:00/);
+ // Replay the iPhone exchange through the real HTTP handler and signed-state
+ // round trips, not the in-memory pipeline alone.
+ parkingReplay=true;
+ process.env.STATE_SIGNING_SECRET='test-city-preview-signing-key';
+ const {default:handler}=await import('../api/chat.js');
+ let index=0;
+ const ask=async(q,prior=null)=>{
+  const messages=[...(prior?.messages||[]),...turn(q)];
+  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  await handler({method:'POST',headers:{'x-forwarded-for':'city-alias-'+ ++index},body:{messages,stateToken:prior?.stateToken||null}},res);
+  assert.equal(res.code,200);
+  assert(res.body.stateToken);
+  return {...res.body,messages:[...messages,{role:'assistant',content:res.body.reply}]};
+ };
+ const list=await ask("What’s on this Saturday in Wakefield city centre?");
+ assert.match(list.reply,/Beauty and the Beast 2026/);
+ const park=await ask("Where can I park for Beauty and the Beast?",list);
+ assert.match(park.reply,/Merchant Gate Multi-Storey.*Unity House/s);
+ assert.doesNotMatch(park.reply,/Which event/);
+ assert.equal(park.state.resultCards.find(r=>r.id===park.state.constraints.eventFocus.id).fields.parser,'theatre-session');
+ const wrong=await ask("Where can I park for Beauty and the Beast 2027?",list);
+ assert.match(wrong.reply,/Which event/);
+ const clarification=await ask("Where can I park for the show you mentioned?",list);
+ assert.match(clarification.reply,/Which event/);
+ const recovery=await ask("Beauty & The Beast",clarification);
+ assert.match(recovery.reply,/Merchant Gate Multi-Storey.*Unity House/s);
+ assert.equal(recovery.state.operation,'parking');
+ assert.equal(recovery.state.constraints.pendingEventParking,undefined);
+ const drinks=await ask("Any hot chocolate near there?",park);
+ assert.match(drinks.reply,/when it finishes/);
+ assert.doesNotMatch(drinks.reply,/couldn’t refresh/);
 } finally {globalThis.fetch=fetchBefore;globalThis.Date=RealDate;}

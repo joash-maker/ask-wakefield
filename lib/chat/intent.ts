@@ -1,6 +1,6 @@
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
-import { eventWeekWindow } from "../event-week-window.js";
+import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
 import { isLeisureDiscovery, londonCalendar } from "../event-request-policy.js";
 import { outingTime } from "../outing-time.js";
 import { selectedOuting, outingParty } from "../outing-companion.js";
@@ -16,6 +16,31 @@ const norm = (s: string) =>
     .replace(/[’']/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+// Relax only punctuation, "&"/"and", and a trailing edition year.
+// A short alias must identify one listing, not just contain an event keyword.
+const spokenTitle=(value:string)=>norm(value.replace(/&/g," and ").replace(/\btheater\b/gi,"theatre"));
+const editionless=(value:string)=>spokenTitle(value).replace(/\s+20\d{2}$/,"");
+function matchSpokenEvent(question:string,previous:ConversationState){
+  const q=spokenTitle(question), clock=outingTime(question,false);
+  const includes=(title:string)=>(" "+q+" ").includes(" "+title+" ");
+  const date=previous.weekday&&previous.dateRange
+    ? weekdayInWindow(previous.weekday,previous.dateRange)
+    : previous.dateRange?.kind==="day"?previous.dateRange.start:null;
+  const candidates=previous.resultCards.filter(c=>c.entityType==="event"&&typeof c.title==="string"&&c.title&&
+    (!date||c.dates?.includes(date)||c.occurrenceDates?.includes(date)||c.startDate===date||
+      (c.startDate&&c.startDate<=date&&c.endDate>=date)));
+  const exact=candidates.filter(c=>includes(spokenTitle(c.title))).sort((a,b)=>b.title.length-a.title.length);
+  const choices=exact.length?exact.filter(c=>spokenTitle(c.title)===spokenTitle(exact[0].title)):candidates.filter(c=>{
+    const alias=editionless(c.title);
+    return alias.split(" ").length>=3&&alias!==spokenTitle(c.title)&&includes(alias)&&
+      // If they supply a year it must match exactly.
+      !new RegExp(" "+alias+" 20\\d{2}(?: |$)").test(" "+q+" ");
+  });
+  const groups=new Set(choices.map(c=>JSON.stringify([editionless(c.title),spokenTitle(c.venue||""),c.sourceUrl||c.url||c.id])));
+  if(groups.size!==1)return undefined;
+  const clockMatches=(c:any)=>clock!=null&&typeof c.start==="string"&&Number(c.start.slice(0,2))*60+Number(c.start.slice(3,5))===clock;
+  return choices.find(clockMatches)||choices.find(c=>c.id===previous.selectedId)||choices[0];
+}
 export async function extractIntentAndDelta(
   question: string,
   previous: ConversationState,
@@ -192,14 +217,15 @@ export async function extractIntentAndDelta(
           new RegExp("\\b" + described + "s?\\b", "i").test(c.title || ""),
       )
     : [];
-  const spokenOf = previous.resultCards
-    .filter(
-      (c) =>
-        c.entityType === "event" &&
-        c.title &&
-        (" " + n + " ").includes(" " + norm(c.title) + " "),
-    )
-    .sort((a, b) => b.title.length - a.title.length)[0];
+  const spokenOf = matchSpokenEvent(q,previous);
+  const pendingParking=previous.constraints.pendingEventParking;
+  if (pendingParking && spokenOf &&
+    (spokenTitle(q)===spokenTitle(spokenOf.title)||spokenTitle(q)===editionless(spokenOf.title))) {
+    return {
+      question:q, topic:"events", operation:"parking", reference:true,
+      selectedId:spokenOf.id,selectedName:spokenOf.title,
+    };
+  }
   const namedEvent =
     spokenOf || (matching.length === 1 ? matching[0] : undefined);
   if (namedEvent && (!needs.length || /\bparking\b/i.test(q))) {

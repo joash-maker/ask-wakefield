@@ -494,6 +494,7 @@ async function events(
     });
   if (s.operation === "parking" && !s.selectedId && !s.selectedName)
     return base([], "event-choice", "event-parking-choice", {
+      pendingEventParking: true,
       recordsReplace: false,
     });
   if (s.selectedId || s.selectedName) {

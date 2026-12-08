@@ -12,6 +12,21 @@ export const postcodeOf = (value: unknown) =>
     .toUpperCase()
     .match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/)?.[0]
     ?.replace(/\s/g, "") || null;
+// These descriptions were checked against the corresponding branch pages.
+export const placeReasons: Record<string, {text: string, source?: string}> = {
+  "AW-028": { text: "Speciality coffee just outside Wakefield Westgate station.", source: "https://experiencewakefield.co.uk/venue/on-track-coffee/" },
+  "AW-031": { text: "Speciality coffee and fresh bakes from independent suppliers." },
+  "AW-032": { text: "An independent speciality coffee shop that also sells plants." },
+  "AW-035": { text: "Brownies, blondies and cookies to sit in or take away.", source: "https://experiencewakefield.co.uk/venue/bakes-by-vanilla-bean/" },
+};
+export function selectedLocalPlace(state: any) {
+  if (state?.topic !== "food") return undefined;
+  return resolvePlace({id: state.selectedId, name: state.selectedName});
+}
+export const placeDay = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)\b/i;
+export const shortPlaceDay = /^(?:(?:and|what about|how about)\s+)?(?:on\s+)?(?:(?:this|next)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)[?!. ]*$/i;
+export const placeParkingFollowup = /^(?:(?:and|what about|how about)\s+)?(?:(?:where (?:\w+ ){0,3}park|is there parking|any parking|parking|car parks?)(?:\s+(?:near(?:by| (?:it|there))|around there|close by|there))?)[?!. ]*$/i;
+
 const aliases: Record<string, string> = {
   "kraft coffee": "KRA:FT Koffee",
   "kraft koffee": "KRA:FT Koffee",

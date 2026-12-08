@@ -62,3 +62,13 @@ mobile.mobileChat.matches=false;
 inputBottom=809;
 vm.runInContext('alignMobileChat();',mobile);
 assert.equal(scrolls.length,1,'Desktop layout does not use mobile alignment');
+
+// The café map destination uses the full address, not an ambiguous name alone.
+// Verify the actual mobile rendering path decodes the URL query correctly.
+const format = vm.createContext({});
+const fmtSrc = html.slice(html.indexOf('function fmt(t)'),html.indexOf('function escapeHtml'));
+vm.runInContext(fmtSrc,format);
+const mapButton = format.fmt('[Show on map](https://www.google.com/maps/search/?api=1&query=KRA%3AFT%20Koffee%2C%20WF1%202ED)');
+assert.match(mapButton,/class="chat-inline-link chat-map-link"/);
+assert.match(mapButton,/api=1&amp;query=KRA%3AFT%20Koffee%2C%20WF1%202ED/);
+assert.match(mapButton,/rel="noopener noreferrer">Show on map</);

@@ -34,6 +34,7 @@ import {
 import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { PLACES } from "../askwakefield-places-data.js";
+import { placeReasons, selectedLocalPlace } from "./entityIdentity.ts";
 import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
 import { requirementAnswer } from "../chat-requirements.js";
@@ -898,17 +899,26 @@ function fitsTimeWindow(
   );
 }
 async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
-  const p = PLACES.find(
-    (p) => p.id === s.selectedId || p.name === s.selectedName,
-  );
+  const p = selectedLocalPlace(s);
   if (!p) return null;
+  const reason = placeReasons[p.id];
+  const detailsUrl = reason?.source || p.source;
+  const wantsParking = s.operation === "parking";
+  const parking = wantsParking && /^(?:12|28) Wood Street, Wakefield$/i.test(p.address) && p.postcode === "WF1 2ED"
+    ? {
+        title: "Merchant Gate car park",
+        address: "Mulberry Way, WF1 2QN",
+        source: "https://www.wakefield.gov.uk/roads-and-travel/parking/car-parks-across-the-district/merchant-gate-car-park/",
+      }
+    : null;
   let openingHours = null;
   if (s.operation === "hours") {
     try {
-      const r = await fetch(p.source, { signal: AbortSignal.timeout(6000) });
+      const r = await fetch(detailsUrl, { signal: AbortSignal.timeout(6000) });
       if (r.ok) {
         const $ = load(await r.text());
         $("nav,header,footer,script,style").remove();
+        $("p,li,h2,h3,div").append(" ");
         const t = $("body").text().replace(/\s+/g, " ");
         const h = t
           .split(/Venue opening hours/i)[1]
@@ -929,19 +939,19 @@ async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
     "place",
   );
   record.fields.day =
-    s.question.match(
-      /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
-    )?.[1] ||
+    (s.weekday && s.weekday[0].toUpperCase() + s.weekday.slice(1)) ||
     new Intl.DateTimeFormat("en-GB", {
       weekday: "long",
       timeZone: "Europe/London",
     }).format(new Date());
   return base(
     [record],
-    s.operation === "hours" ? "place-hours" : "place-detail",
+    wantsParking ? "place-parking" : s.operation === "hours" ? "place-hours" : "place-detail",
     "named-local-place-v1",
     {
       namedLocalPlace: p.id,
+      parking,
+      detailsUrl,
       coffeeDiscovery: {
         ...s.constraints.coffeeDiscovery,
         shownIds: [...new Set([...(s.constraints.coffeeDiscovery?.shownIds || []),record.id])].slice(-40),
@@ -1533,6 +1543,12 @@ export async function queryAndFilterCanonicalRecords(
   // cannot call the prose model; it is still bound and rendered by stages 4.
   const safe = requirementAnswer(state.question, oldState(state));
   if (safe) return guidance(safe)!;
+  if (selectedLocalPlace(state) && ["hours", "parking"].includes(state.operation) &&
+      !state.constraints.outing?.anchor && !state.constraints.eventFocus &&
+      !strictPlaceEvidence(state.question)) {
+    const place = await namedPlace(state);
+    if (place) return place;
+  }
   if (state.constraints.pendingStation)
     return base([], "station-choice", "station-choice", {
       recordsReplace: false,

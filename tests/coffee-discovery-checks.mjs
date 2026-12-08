@@ -11,7 +11,7 @@ for(const q of ['What is coffee?','Where can I get vegan coffee?','Plan coffee a
 assert.equal(broadCoffeeDiscovery([{role:'user',content:'Where can I get hot chocolate and coffee?'}]),true);
 const anchor={latitude:53.683,longitude:-1.497};
 const places=Array.from({length:12},(_,i)=>({id:'coffee-'+i,displayName:{text:'Fixture Coffee '+i},businessStatus:'OPERATIONAL',location:{latitude:53.683+i*.0003,longitude:-1.497},formattedAddress:(i+1)+' Fixture Street, Wakefield WF1 1AA, UK',googleMapsUri:'https://maps.google.com/?cid='+i+'&g_mp=tracking',servesCoffee:true,servesLunch:i%2===0,currentOpeningHours:{openNow:i%2===0,weekdayDescriptions:['Monday: 07:00–16:00','Sunday: 09:00–15:00'],periods:[{open:{day:0,hour:9},close:{day:0,hour:15}}]}}));
-let broken=false,unknownServices=false,calls=0,genericCalls=0;
+let broken=false,unknownServices=false,hoursUnavailable=false,calls=0,genericCalls=0;
 globalThis.fetch=async(url,opts={})=>{
  const u=String(url);
  if(u.includes('places.googleapis.com')){
@@ -27,6 +27,10 @@ globalThis.fetch=async(url,opts={})=>{
   ]});
   assert(opts.headers['X-Goog-FieldMask'].includes('servesCoffee'),'Broad discovery must request actual coffee-service evidence');
   return Response.json({places:[...places.map(p=>unknownServices?{...p,servesCoffee:undefined,servesLunch:undefined}:p),{...places[0],id:'wrong-town',googleMapsUri:'https://maps.google.com/?cid=51',displayName:{text:'Outer Horbury Cafe'},formattedAddress:'Horbury, Wakefield',location:{latitude:53.661,longitude:-1.554}},{...places[0],id:'missing-coordinates',googleMapsUri:'https://maps.google.com/?cid=52',location:undefined,displayName:{text:'Missing Coordinates Cafe'}},{...places[0],id:'unknown-coffee',displayName:{text:'Unknown Service Cafe'},servesCoffee:undefined,servesLunch:undefined},{...places[0],id:'closed-permanently',displayName:{text:'Closed Cafe'},businessStatus:'CLOSED_PERMANENTLY'}]});
+ }
+ if(u==='https://experiencewakefield.co.uk/venue/kraft-koffee/') {
+  if (hoursUnavailable) return new Response('Unavailable',{status:503});
+  return new Response('<body><h3>Venue opening hours</h3><p>Saturday : 8:00 am - 4:00 pm</p><p>Sunday : 10:00 am - 3:00 pm</p><p>Monday : Closed</p><h3>Venue Details</h3></body>');
  }
  if(u.includes('anthropic.com')){genericCalls++;return Response.json({content:[{type:'text',text:"This is choice 1 - it's asking about businesses in the Wakefield district.\n\nLOCAL"}]});}
  return new Response('Not found',{status:404});
@@ -65,6 +69,31 @@ assert.match(hours.reply,/Sunday: 09:00–15:00/);assert.doesNotMatch(hours.repl
 // Replay the exact iPhone sequence through the chat API using signed state.
 const kraft=await ask('Kraft coffee?',first,'named-local-place-v1');
 assert.match(kraft.reply,/KRA:FT Koffee.*12 Wood Street/);
+assert.match(kraft.reply,/Speciality coffee and fresh bakes/);
+const kraftMap = kraft.reply.match(/\[Show on map\]\(([^)]+)\)/)?.[1];
+assert(kraftMap);
+assert.match(new URL(kraftMap).searchParams.get('query'), /KRA:FT Koffee, 12 Wood Street, Wakefield, WF1 2ED/);
+const sat=await ask('What about Saturday?',kraft,'named-local-place-v1');
+assert.match(sat.reply,/Saturday: 8:00 am - 4:00 pm/);
+assert.doesNotMatch(sat.reply,/Sunday:|Fixture Coffee/);
+assert.equal(sat.state.selectedId,kraft.state.selectedId);
+const park=await ask('Where can I park nearby?',sat,'named-local-place-v1');
+assert.match(park.reply,/For KRA:FT Koffee.*Merchant Gate car park.*WF1 2QN/);
+assert.match(park.reply,/can’t see live spaces/);
+assert(park.sources.some(s=>s.url.endsWith('/merchant-gate-car-park/')));
+assert.doesNotMatch(park.reply,/Fixture Coffee/);
+const directParking=await ask('Where can I park near Kraft coffee?',null,'named-local-place-v1');
+assert.match(directParking.reply,/Merchant Gate/);
+const tomorrow=await ask('Tomorrow',kraft,'named-local-place-v1');
+assert.match(tomorrow.reply,/Monday: Closed/);
+const unknownParking=await ask('Where can I park nearby?',await ask('Haus?',first,'named-local-place-v1'),'named-local-place-v1');
+assert.match(unknownParking.reply,/haven’t verified a car park near Haus/);
+assert.doesNotMatch(unknownParking.reply,/Merchant Gate/);
+hoursUnavailable=true;
+const incomplete=await ask('What about Saturday?',kraft,'named-local-place-v1');
+assert.match(incomplete.reply,/couldn’t refresh its published hours/);
+assert.doesNotMatch(incomplete.reply,/8:00 am|4:00 pm/);
+hoursUnavailable=false;
 assert(kraft.state.constraints.coffeeDiscovery.shownIds.includes(kraft.state.resultCards[0].id));
 assert(kraft.sources.some(s=>s.url==='https://experiencewakefield.co.uk/venue/kraft-koffee/'));
 const more=await ask('Any other coffee shops?',kraft);

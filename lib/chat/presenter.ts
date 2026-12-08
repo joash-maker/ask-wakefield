@@ -10,6 +10,31 @@ import { renderFoodOption, sourceKey } from "../outing-food.js";
 import { clockLabel } from "../outing-places.js";
 const link = (r: CanonicalRecord) =>
   r.sourceUrl ? `[${r.title}](${r.sourceUrl})` : r.title;
+import { placeReasons } from "./entityIdentity.ts";
+const mapAction = (name: string, address: string | null | undefined, postcode?: string | null) => {
+  // A destination must include a reviewed address, never a fuzzy name alone.
+  const code = postcode?.replace(/\s/g, "");
+  if (!address || !code) return "";
+  const withCode = address.replace(/\s/g, "").toUpperCase().includes(code.toUpperCase())
+    ? address
+    : address + ", " + code.replace(/(.{3})$/, " $1");
+  return `[Show on map](https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ", " + withCode).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16))})`;
+};
+const cafeReason = (r: CanonicalRecord) => {
+  const reviewed = r.providerIds?.map(id => placeReasons[id]).find(Boolean);
+  if (reviewed) return reviewed.source ? `${reviewed.text} [Venue guide](${reviewed.source})` : reviewed.text;
+  const bothDrinks = r.services?.includes("hot_chocolate") && r.services?.includes("coffee");
+  if (bothDrinks) return "Serves hot chocolate and coffee.";
+  const menus = [
+    r.services?.includes("hot_chocolate") && "hot chocolate",
+    r.fields.servesLunch === true && "lunch",
+    r.fields.servesDinner === true && "dinner",
+    r.fields.servesDessert === true && "dessert",
+  ].filter(Boolean);
+  return menus.length
+    ? `${r.services?.includes("coffee") ? "Coffee plus " : "The branch lists "}${new Intl.ListFormat("en-GB").format(menus as string[])}.`
+    : "";
+};
 const minute = (v: any) =>
   typeof v === "number"
     ? v
@@ -486,10 +511,22 @@ export function renderResponse(payload: VerifiedPayload) {
       mode === "event-parking-food" || !records.some((r) => r.entityType === "event") ? "" : mode === "event-parking"
         ? "Are you planning another stop nearby?"
         : "Would you like help with parking or booking?";
+  } else if (mode === "place-parking" && records[0]) {
+    const r = records[0], p = ctx.parking;
+    if (p) {
+      reply = `For ${r.title} on Wood Street, try **${p.title}** (${p.address}). Check charges and opening hours before you go. I can’t see live spaces.\n\n[Council parking details](${p.source}) · ${mapAction(p.title, p.address, "WF1 2QN")}`;
+      sources.push({title:"Merchant Gate car park - Wakefield Council", url:p.source});
+    } else {
+      reply = `I haven’t verified a car park near ${r.title}${r.address ? " at " + r.address : ""}.`;
+      const map = mapAction(r.title, r.address, r.postcode);
+      if (map) reply += "\n\n" + map;
+    }
   } else if (mode === "place-detail" || mode === "place-hours") {
     const r = records[0];
     if (r) {
-      reply = `${link(r)} is at ${r.address || "the linked address"}${r.postcode ? ", " + r.postcode : ""}.`;
+      const code = r.postcode?.replace(/(.{3})$/, " $1");
+      reply = `**${r.title}** is at ${r.address || "the linked address"}${code ? ", " + code : ""}.`;
+      if (mode === "place-detail" && cafeReason(r)) reply += "\n" + cafeReason(r);
       if (mode === "place-hours") {
         const day =
           r.fields.day ||
@@ -514,11 +551,14 @@ export function renderResponse(payload: VerifiedPayload) {
             ? `${day}: ${hours.trim()}. These are listed branch hours, so counter service may finish earlier.`
             : "I couldn’t refresh its published hours for your visit.");
       }
+      const evidenceLink = mode === "place-hours" ? ctx.detailsUrl || r.sourceUrl : r.sourceUrl;
+      const links = [
+        evidenceLink && `[${mode === "place-hours" ? "Published hours" : "Venue details"}](${evidenceLink})`,
+        mapAction(r.title, r.address, r.postcode),
+      ].filter(Boolean);
+      if (links.length) reply += "\n\n" + links.join(" · ");
     } else reply = "Which place did you have in mind?";
-    question =
-      mode === "place-hours"
-        ? "Would you like another option in the same area?"
-        : "What day are you thinking of going?";
+    question = mode === "place-hours" ? "" : "What day are you thinking of going?";
   } else if (mode === "strict-hot-chocolate" && records[0]) {
     const r = records[0];
     reply = `${r.title} at Trinity Walk is listed open at ${clockLabel(r.fields.minute)} on ${dateLabel(ctx.date)}. The branch lists ${clockLabel(r.fields.opens)} to ${clockLabel(r.fields.closes)}, and the published menu lists hot chocolate. I can’t confirm stock or any last-minute change to hours.` +
@@ -536,17 +576,15 @@ export function renderResponse(payload: VerifiedPayload) {
       ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${streets.length ? "on" : "in"} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` +
         records
           .map(
-            (r) =>
-              `${link(r)}${r.address ? " (" + r.address + ")" : ""} lists ${[
-                "hot_chocolate",
-                "coffee",
-                "food",
-              ]
-                .filter((v) => r.services?.includes(v))
-                .map((v) => (v === "hot_chocolate" ? "hot chocolate" : v))
-                .join(
-                  " and ",
-                )}.${state.operation === "hours" ? hoursLine(r, state.weekday) : ""}`,
+            (r) => [
+              `**${r.title}**${r.address ? "\n" + r.address : ""}`,
+              cafeReason(r),
+              state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
+              [
+                r.sourceUrl && `[Branch details](${r.sourceUrl})`,
+                mapAction(r.title, r.address, r.postcode),
+              ].filter(Boolean).join(" · "),
+            ].filter(Boolean).join("\n"),
           )
           .join("\n\n")
       : ctx.strict

@@ -9,7 +9,7 @@ import {
   requestedPlaceTimeConstraint,
   outingServices,
 } from "./providers/sourceReaders.js";
-import { resolvePlace } from "./entityIdentity.ts";
+import { placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
 const norm = (s: string) =>
   s
@@ -111,6 +111,28 @@ export async function extractIntentAndDelta(
   if (acknowledgement) {
     delta.operation = "ack";
     return delta;
+  }
+  // Resolve short follow-ups against an explicitly selected café before
+  // generic date/parking routes. Full new searches still go through routing.
+  const priorPlace = selectedLocalPlace(previous);
+  const parkingTarget = asksParking ? q.match(/\b(?:near|by|for|at)\s+(.+?)[?!. ]*$/i)?.[1] : undefined;
+  const namedParking = parkingTarget ? resolvePlace({name: parkingTarget}) : undefined;
+  const placeParking = namedParking || (placeParkingFollowup.test(q) ? priorPlace : undefined);
+  const asksHours = /\b(?:opening hours|open|close|closing|what time)\b/i.test(q);
+  const anchoredHours = priorPlace && (shortPlaceDay.test(q) ||
+    (asksHours && /^(?:(?:and|so)\s+)?(?:when (?:does it|do they)|is it|are they|what (?:time|are (?:its|their) hours)|opening hours|(?:open|closed)\b)/i.test(q) &&
+      !/\b(?:caf[eé]s|coffee shops|other|events?|market)\b/i.test(q) &&
+      !/\b(?:near|in|at)\s+[a-z]/i.test(q.replace(/\bat \d/g, ""))));
+  if (placeParking || anchoredHours) {
+    const p = placeParking || priorPlace!;
+    const day = q.match(placeDay)?.[1]?.toLowerCase();
+    const namedDay = day && !["today", "tomorrow"].includes(day) ? day : undefined;
+    const visitDate = !placeParking && day && !namedDay ? eventWeekWindow(day) : undefined;
+    const dateWeekday = visitDate && new Intl.DateTimeFormat("en-GB", {weekday:"long", timeZone:"Europe/London"}).format(new Date(visitDate.start+"T12:00:00Z")).toLowerCase();
+    return { ...delta, topic:"food", operation:placeParking ? "parking" : "hours", reference:true,
+      selectedId:p.id, selectedName:p.name,
+      ...(visitDate ? {dateRange:visitDate} : {}),
+      ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
   const music =
     /\b(?:music(?:al)?|gigs?|concerts?|live bands?|choirs?|jazz|blues|orchestra)\b/i.test(

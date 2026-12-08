@@ -65,6 +65,7 @@ assert.match(hours.reply,/Sunday: 09:00–15:00/);assert.doesNotMatch(hours.repl
 // Replay the exact iPhone sequence through the chat API using signed state.
 const kraft=await ask('Kraft coffee?',first,'named-local-place-v1');
 assert.match(kraft.reply,/KRA:FT Koffee.*12 Wood Street/);
+assert(kraft.state.constraints.coffeeDiscovery.shownIds.includes(kraft.state.resultCards[0].id));
 assert(kraft.sources.some(s=>s.url==='https://experiencewakefield.co.uk/venue/kraft-koffee/'));
 const more=await ask('Any other coffee shops?',kraft);
 assert.equal(more.state.operation,'more');

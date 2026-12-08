@@ -15,6 +15,7 @@ export const postcodeOf = (value: unknown) =>
 const aliases: Record<string, string> = {
   "kraft coffee": "KRA:FT Koffee",
   "kraft koffee": "KRA:FT Koffee",
+  "kra ft wakefield": "KRA:FT Koffee",
   "kra ft coffee": "KRA:FT Koffee",
   haus: "Haus Coffee & Plants",
   "haus coffee and plants": "Haus Coffee & Plants",

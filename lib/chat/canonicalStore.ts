@@ -942,6 +942,10 @@ async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
     "named-local-place-v1",
     {
       namedLocalPlace: p.id,
+      coffeeDiscovery: {
+        ...s.constraints.coffeeDiscovery,
+        shownIds: [...new Set([...(s.constraints.coffeeDiscovery?.shownIds || []),record.id])].slice(-40),
+      },
       selectedId: record.id,
       selectedName: record.title,
       lastIntent: "food.venue_reference",

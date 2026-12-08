@@ -294,7 +294,7 @@ export async function extractIntentAndDelta(
     delta.topic = topic = "events";
   if (/\b(?:more|others?|another|alternatives)\b/i.test(q) && !delta.selectedId) {
     delta.operation = "more";
-    if (topic === "food") delta.clearSelection = true;
+    if (topic === "food" && !previous.constraints.eventFocus && !previous.constraints.outing?.anchor) delta.clearSelection = true;
   }
   if (
     /\b(?:full list|whole list|show all|all again|start again|reset)\b/i.test(q)

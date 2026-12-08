@@ -7,7 +7,7 @@ const fn=html.slice(html.indexOf('function sendMessage('),html.indexOf('\nfuncti
 const messages=[];let notices=0,request,removed=0;
 const element=()=>({children:[],appendChild(child){this.children.push(child)},classList:{contains(){return false;},add(){}},style:{}});
 const timers=new Map(),cleared=[];let timerId=0;
-const ctx={chatGeneration:0,saveChat(){},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>{cleared.push(id);timers.delete(id);},fmt:x=>x,isSending:false,sendBtn:{disabled:false},inputEl:{value:'Free things this weekend',focus(){}},chatWrap:element(),chipsGone:false,chipsEl:element(),chatHistory:[],msgsEl:{querySelectorAll(){return [{remove(){removed++}}]},appendChild(x){messages.push(x)},scrollTop:0,scrollHeight:0},escapeHtml:x=>x,document:{createElement:element},window:{__askWakefieldShowOffline(){notices++}},navigator:{onLine:false},XMLHttpRequest:function(){request=this;this.open=()=>{};this.setRequestHeader=()=>{};this.send=(body)=>{this.body=JSON.parse(body)}},stateToken:'signed-token'};
+const ctx={mobileChat:{matches:false},chatGeneration:0,saveChat(){},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>{cleared.push(id);timers.delete(id);},fmt:x=>x,isSending:false,sendBtn:{disabled:false},inputEl:{value:'Free things this weekend',focus(){}},chatWrap:element(),chipsGone:false,chipsEl:element(),chatHistory:[],msgsEl:{querySelectorAll(){return [{remove(){removed++}}]},appendChild(x){messages.push(x)},scrollTop:0,scrollHeight:0},escapeHtml:x=>x,document:{createElement:element},window:{__askWakefieldShowOffline(){notices++}},navigator:{onLine:false},XMLHttpRequest:function(){request=this;this.open=()=>{};this.setRequestHeader=()=>{};this.send=(body)=>{this.body=JSON.parse(body)}},stateToken:'signed-token'};
 vm.createContext(ctx);vm.runInContext(fn+';sendMessage();',ctx);
 assert.equal(ctx.inputEl.value,'Free things this weekend');assert.equal(ctx.isSending,false);assert.equal(ctx.sendBtn.disabled,false);assert.equal(ctx.chatHistory.length,0);assert.equal(messages.length,0);assert.equal(notices,1);
 ctx.navigator.onLine=true;vm.runInContext('sendMessage();',ctx);
@@ -34,3 +34,31 @@ stale.status=200;stale.responseText=JSON.stringify({reply:'Old answer',stateToke
 assert.equal(ctx.chatHistory.length,0);assert.equal(ctx.stateToken,null);assert.equal(ctx.isSending,true);
 
 assert(removed>0,'Sending a new question removes stale follow-up pills');
+
+// The mobile bottom bar can overlap the input when a conversation expands
+// or a tab restores it before the browser restores the page scroll.
+const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const align = source.slice(source.indexOf('function alignMobileChat()'), source.indexOf('var chatHistory ='));
+let inputBottom = 809;
+const scrolls = [];
+const mobile = vm.createContext({
+  chatWrap: {classList:{contains:()=>true},getBoundingClientRect:()=>({top:247})},
+  mobileChat:{matches:true},
+  inputEl:{getBoundingClientRect:()=>({top:inputBottom-44,bottom:inputBottom})},
+  document:{
+    documentElement:{classList:{contains:()=>false}},
+    querySelector:s=>s==='.mobile-nav'?{offsetHeight:63,getBoundingClientRect:()=>({top:737})}:{getBoundingClientRect:()=>({height:60})}
+  },
+  window:{innerHeight:800,scrollY:0,scrollTo:args=>scrolls.push(args)},
+});
+vm.runInContext(align+';alignMobileChat();',mobile);
+assert.equal(scrolls.length,1,'Covered composer scrolls the chat under the header');
+assert.equal(scrolls[0].top,179);
+assert.equal(scrolls[0].behavior,'instant');
+inputBottom=670;
+vm.runInContext('alignMobileChat();',mobile);
+assert.equal(scrolls.length,1,'A visible composer does not move the page');
+mobile.mobileChat.matches=false;
+inputBottom=809;
+vm.runInContext('alignMobileChat();',mobile);
+assert.equal(scrolls.length,1,'Desktop layout does not use mobile alignment');

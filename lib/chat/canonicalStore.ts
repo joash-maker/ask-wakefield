@@ -544,7 +544,14 @@ async function events(
         ? "half-term-dates-needed"
         : "no-prior-list",
     );
+  const cityPreview = isCityGuidePreview();
+  const cityEnabled=s.area==="Wakefield city centre"&&(cityPreview||process.env.AW_CITY_VENUES==="true");
+  const specificCityDay=cityEnabled&&s.weekday?weekdayInWindow(s.weekday,window):null;
+  const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
+  // Recheck a newly requested day against the full venue listings, not the
+  // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
+    !specificCityDay &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
@@ -555,9 +562,8 @@ async function events(
       .filter((c: any) => c.entityType === "event")
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
-    const cityPreview = isCityGuidePreview();
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogue = cityPreview ? null : await loadCatalogueWeek(window);
+    const catalogue = cityPreview ? null : await loadCatalogueWeek(lookupWindow);
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
       // catalogue answer would otherwise leave out the Christmas markets. A
@@ -613,8 +619,7 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
-          s.area === "Wakefield city centre" && (process.env.AW_CITY_VENUES === "true" || cityPreview)
-            ? readCityVenues(window) : null,
+          cityEnabled ? readCityVenues(lookupWindow) : null,
         ],
       );
       raw = [
@@ -626,7 +631,7 @@ async function events(
       ];
       if(city){
         raw=mergeCityVenueEvidence(city.events,raw);
-        cityCoveragePartial=city.partial||!wx;
+        cityCoveragePartial=city.partial||!wx||!experience;
       }
     }
   }
@@ -634,18 +639,18 @@ async function events(
   // cannot crowd city ones out of it.
   if (s.area === "Wakefield city centre")
     raw = raw.filter(eventInWakefieldCity);
-  raw = (reconcileWeekCards as any)(raw, window);
+  raw = (reconcileWeekCards as any)(raw, lookupWindow);
   // Keep what was asked for inside the ten-card limit. Markets are the
   // seasonal draw, so a general look at a day or week keeps them too.
   const prefer = s.includeCategories.includes("music")
     ? musicEventCard
     : marketCard;
-  raw = selectWeekCards(raw, window, new Date(), prefer);
-  raw = await readers.verifyWeeklySessionCards(raw, window);
+  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
+  raw = await readers.verifyWeeklySessionCards(raw, lookupWindow);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
   if (s.freeOnly || s.paidOnly || /price|cost|how much/i.test(s.question))
     raw = await readers.refreshEventCardsForPriceV16(raw);
-  raw = selectWeekCards(raw, window, new Date(), prefer);
+  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
   const records = mergeCanonicalRecords(raw.map((r) => canonicalise(r)));
   let selected = records.filter(
     (r) =>

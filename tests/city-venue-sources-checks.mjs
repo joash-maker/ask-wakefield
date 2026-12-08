@@ -78,3 +78,29 @@ assert.equal(current.eventDetailCard.endTime,null);
 assert.deepEqual(await readTheatreSession(tr[2],async()=>theatreDetail),{unavailable:true});
 assert.deepEqual(await readTheatreSession({...tr[1],startTime:'18:00'},async()=>theatreDetail),{unavailable:true});
 assert.equal(await readTheatreSession({...tr[1],sourceUrl:'https://example.com/events/story'},async()=>{throw Error('off site');}),null);
+
+// Re-run the known venue list when a week answer becomes one specific day.
+const RealDate=Date;
+globalThis.Date=class extends RealDate{constructor(...v){super(...(v.length?v:['2026-12-08T17:00:00Z']));}static now(){return Date.parse('2026-12-08T17:00:00Z');}};
+const laterDetail=theatreDetail.replaceAll('12-12-2026','19-12-2026');
+let reads=0;
+globalThis.fetch=async input=>{
+ const u=String(input);
+ if(u.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
+ if(u===theatre.url)return new Response(theatreListing.replaceAll('12-17','12-21'));
+ if(u===show){reads++;return new Response(laterDetail);}
+ if(u===hepworth.url)return new Response(hp);
+ if(u===rutland.url)return new Response(rm);
+ return new Response('',{status:404});
+};
+try{
+ const {runChatPipeline}=await import('../lib/chat/runtime.js');
+ const turn=q=>[{role:'user',content:q}];
+ const weekly=await runChatPipeline(turn("What's on next week in Wakefield city centre?"),null);
+ const afterWeek=reads;
+ const saturday=await runChatPipeline(turn("What about Saturday?"),weekly.state);
+ assert(reads>afterWeek,'City Saturday must query the source again instead of reusing the shortlist');
+ assert.match(saturday.reply,/Saturday 19 December 2026/);
+ assert.match(saturday.reply,/14:30 or 19:00/);
+ assert.doesNotMatch(saturday.reply,/17 December|12 December|10:00|11:00/);
+} finally {globalThis.fetch=fetchBefore;globalThis.Date=RealDate;}

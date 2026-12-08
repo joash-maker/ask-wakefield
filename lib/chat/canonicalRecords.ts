@@ -60,7 +60,7 @@ export function canonicalise(
   const id =
     kind === "place"
       ? `place:${slug(local?.name || title)}:${code || slug(raw.address || raw.formattedAddress) || slug(raw.id)}`
-      : `event:${slug(title)}:${slug(venue)}:${raw.startDate || "ongoing"}:${raw.endDate || raw.startDate || ""}`;
+      : `event:${slug(title)}:${slug(venue)}:${raw.startDate || "ongoing"}:${raw.endDate || raw.startDate || ""}${raw.parser === "theatre-session" ? ":" + raw.startTime : ""}`;
   const start = Object.hasOwn(raw, "start") ? raw.start : raw.startTime || null,
     end = Object.hasOwn(raw, "end") ? raw.end : raw.endTime || null;
   const categories = Array.isArray(raw.categories) ? [...raw.categories] : [];

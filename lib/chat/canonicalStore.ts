@@ -16,6 +16,8 @@ import type {
 } from "./types.ts";
 import * as readers from "./providers/sourceReaders.js";
 import { asksStillOn } from "./openChat.ts";
+import {isCityGuidePreview} from "../city-guide-preview.js";
+import {readCityVenues,mergeCityVenueEvidence,readTheatreSession} from "../events/city-venues.js";
 import { loadCatalogueWeek } from "../events/catalogue.js";
 import {
   fetchCouncilSeasonalContext,
@@ -128,6 +130,18 @@ const marketUrls: Record<string, string> = {
 // a local residents' guide (updated 31 October 2026) and The Hepworth.
 // Checked by hand on 28 November 2026 and expires with the market.
 function reviewedParking(record: CanonicalRecord) {
+  if (record.fields.sections?.parking?.length) return null;
+  if (record.venue === "Theatre Royal Wakefield") return {
+    parking: ["The theatre lists Merchant Gate Multi-Storey (WF1 2QN) and Unity House (WF1 1ED) among its closest car parks. Check the car park’s current charges and opening hours before you go."],
+    parkingLinks: [
+      {title:"Theatre Royal Wakefield getting here",url:"https://www.theatreroyalwakefield.co.uk/visiting/getting-here"},
+      {title:"Council car parks in Wakefield",url:"https://www.wakefield.gov.uk/roads-and-travel/parking/car-parks-across-the-district/car-parks-in-wakefield"}
+    ],
+  };
+  if (record.venue === "The Hepworth Wakefield") return {
+    parking: ["The gallery’s car park is on Thornes Lane (WF1 5QJ). The gallery also lists Blue Badge spaces on Gallery Walk (WF1 5AW). Check the venue page for charges and restrictions."],
+    parkingLinks: [{title:"The Hepworth Wakefield getting here",url:"https://hepworthwakefield.org/your-visit/getting-here/"}],
+  };
   if (
     record.title !== "Tileyard North Christmas Market" ||
     record.fields.sections?.parking?.length ||
@@ -184,7 +198,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     ].find((l: any) => normal(l.title) === normal(name));
     source = link?.url;
   }
-  const detail = source
+  const theatre = prior?.fields?.parser === "theatre-session" || prior?.parser === "theatre-session";
+  const session = theatre ? await readTheatreSession(prior) : null;
+  const detail = theatre ? (session?.unavailable ? null : session) : source
     ? await readers.fetchEventDetailContextByUrl(source, name)
     : null;
   if (!detail?.eventDetailCard && !prior)
@@ -249,7 +265,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     sessions.every((x: any) => x.date !== date || x.end <= clockNow);
   const finished = !stillOn && !!detail && !!asked && over(asked);
   const closed =
-    finished ||
+    session?.unavailable === true || finished ||
     (!!detail && !!asked && asked >= today && listed.length > 1 &&
       !listed.includes(asked));
   // A parking question with no day means the next visit that can still happen.
@@ -268,7 +284,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
       dates: selectedDates,
       ...clocks,
       sections:
-        detail?.eventSections || s.constraints.eventFocus?.sections || null,
+        (detail && "eventSections" in detail ? detail.eventSections : null) || s.constraints.eventFocus?.sections || null,
       refreshFailed: !detail,
       performanceStart: raw.performanceStart,
     },
@@ -345,8 +361,9 @@ async function eventDetail(s: ConversationState, messages: any[]) {
         selectedId: record.id,
         selectedName: record.title,
         allRecords: [record, ...oldCards],
-        askedDate: asked,
+        askedDate: asked || (session?.unavailable ? record.startDate : null),
         finished,
+        sessionUnavailable: session?.unavailable === true,
         nextDate: next || null,
         nextStart: session?.start || null,
         nextEnd: session?.end || null,
@@ -477,6 +494,7 @@ async function events(
     });
   if (s.operation === "parking" && !s.selectedId && !s.selectedName)
     return base([], "event-choice", "event-parking-choice", {
+      pendingEventParking: true,
       recordsReplace: false,
     });
   if (s.selectedId || s.selectedName) {
@@ -527,9 +545,17 @@ async function events(
         ? "half-term-dates-needed"
         : "no-prior-list",
     );
+  const cityPreview = isCityGuidePreview();
+  const cityEnabled=s.area==="Wakefield city centre"&&(cityPreview||process.env.AW_CITY_VENUES==="true");
+  const specificCityDay=cityEnabled&&s.weekday?weekdayInWindow(s.weekday,window):null;
+  const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
+  // Recheck a newly requested day against the full venue listings, not the
+  // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
+    !specificCityDay &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
+  let cityCoveragePartial = false;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
   if (follow)
@@ -537,7 +563,8 @@ async function events(
       .filter((c: any) => c.entityType === "event")
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
-    const catalogue = await loadCatalogueWeek(window);
+    // This preview neither depends on nor touches the production spreadsheet.
+    const catalogue = cityPreview ? null : await loadCatalogueWeek(lookupWindow);
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
       // catalogue answer would otherwise leave out the Christmas markets. A
@@ -574,7 +601,7 @@ async function events(
       ];
       provenance = "weekly-catalogue-v1";
     } else {
-      const [experience, wx, council, tileyard, supplement] = await Promise.all(
+      const [experience, wx, council, tileyard, supplement, city] = await Promise.all(
         [
           readers.fetchExperienceWakefieldEventsContext(),
           readers.fetchWxWhatsOnContext(),
@@ -593,6 +620,7 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
+          cityEnabled ? readCityVenues(lookupWindow) : null,
         ],
       );
       raw = [
@@ -602,24 +630,28 @@ async function events(
         ...(tileyard?.eventDetailCard ? [withLiveMusic(tileyard)] : []),
         ...(supplement || []),
       ];
+      if(city){
+        raw=mergeCityVenueEvidence(city.events,raw);
+        cityCoveragePartial=city.partial||!wx||!experience;
+      }
     }
   }
   // Narrow to the city before the shortlist is capped, so district events
   // cannot crowd city ones out of it.
   if (s.area === "Wakefield city centre")
     raw = raw.filter(eventInWakefieldCity);
-  raw = (reconcileWeekCards as any)(raw, window);
+  raw = (reconcileWeekCards as any)(raw, lookupWindow);
   // Keep what was asked for inside the ten-card limit. Markets are the
   // seasonal draw, so a general look at a day or week keeps them too.
   const prefer = s.includeCategories.includes("music")
     ? musicEventCard
     : marketCard;
-  raw = selectWeekCards(raw, window, new Date(), prefer);
-  raw = await readers.verifyWeeklySessionCards(raw, window);
+  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
+  raw = await readers.verifyWeeklySessionCards(raw, lookupWindow);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
   if (s.freeOnly || s.paidOnly || /price|cost|how much/i.test(s.question))
     raw = await readers.refreshEventCardsForPriceV16(raw);
-  raw = selectWeekCards(raw, window, new Date(), prefer);
+  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
   const records = mergeCanonicalRecords(raw.map((r) => canonicalise(r)));
   let selected = records.filter(
     (r) =>
@@ -789,6 +821,7 @@ async function events(
         nextMatch,
         liveMusicToo,
         alsoRunning,
+        cityCoveragePartial,
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(
@@ -879,12 +912,22 @@ async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
     },
   );
 }
+function theatreDrinkContext(s: ConversationState) {
+  const card=s.resultCards.find((r:any)=>r.id===s.constraints.eventFocus?.id&&r.entityType==="event"&&r.fields?.parser==="theatre-session");
+  const age=Date.now()-Date.parse(s.constraints.eventFocus?.checkedAt||"");
+  if(!card?.start || !card.venue || !card.startDate || card.startDate<londonCalendar().today || card.fields?.refreshFailed ||
+    !Number.isFinite(age) || age<0 || age>=15*60*1000) return null;
+  const exact=outingTime(s.question,+card.start.slice(0,2)>=12);
+  const before=/\bbefore\b/i.test(s.question)||s.constraints.outing?.plan?.timing==="before";
+  if(exact==null&&!before)return null;
+  return {card, dates:[card.startDate], area:card.venue, start:card.start, end:null, anchorKind:"theatre", exact, before};
+}
 async function outingFood(
   s: ConversationState,
   messages: any[],
 ): Promise<Retrieval | null> {
   const legacy = oldState(s),
-    context = selectedOuting(legacy);
+    context = selectedOuting(legacy) || theatreDrinkContext(s);
   if (!context) return null;
   if (s.restrictions.length)
     return base([], "outing-requirements", "outing-companion-unverified", {
@@ -895,7 +938,7 @@ async function outingFood(
   const services: any = readers.outingServices();
   const age = Date.now() - Date.parse(previous.checkedAt);
   if (
-    !("anchorKind" in context && context.anchorKind === "station") &&
+    !("anchorKind" in context && ["station","theatre"].includes(context.anchorKind)) &&
     (!Number.isFinite(age) || age < 0 || age >= 15 * 60 * 1000)
   ) {
     previous = {
@@ -911,6 +954,8 @@ async function outingFood(
     };
   plan = contextualOutingPlan(s.question, plan, previous);
   if (plan?.intent !== "food_drink") return null;
+  if("anchorKind" in context && context.anchorKind==="theatre" && "before" in context && context.before)
+    plan={...plan,timing:"before"};
   let requested = outingTime(s.question, +context.start.split(":")[0] >= 12);
   if (
     requested == null &&
@@ -1168,7 +1213,7 @@ function publishedFood(
 }
 async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   let working = s;
-  if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s))) {
+  if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s)) && !theatreDrinkContext(s)) {
     const hydrated = await eventDetail(
       { ...s, operation: "hours", selectedId: s.constraints.eventFocus.id },
       messages,
@@ -1182,12 +1227,17 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
         outing: hydrated.context?.outing || s.constraints.outing,
       },
     };
-    if (!selectedOuting(oldState(updated)))
+    if (hydrated.mode==="event-closed") return hydrated;
+    if (!selectedOuting(oldState(updated)) && !theatreDrinkContext(updated))
       return base(
         hydrated.records.filter((r) => r.entityType === "event"),
         "outing-unavailable",
         "outing-context-unavailable",
-        { recordsReplace: false },
+        { recordsReplace: false,
+          eventFocus: hydrated.context?.eventFocus,
+          outing: hydrated.context?.outing,
+          allRecords: hydrated.context?.allRecords || s.resultCards,
+          missingFinish: hydrated.records.some((r:any)=>r.fields?.parser==="theatre-session"&&!r.fields?.refreshFailed&&r.start&&!r.end) },
       );
     working = updated;
   }

@@ -1,3 +1,4 @@
+import {isCityGuidePreview,previewUnavailable} from '../lib/city-guide-preview.js';
 import {submissionFetch,submissionAllowed,submissionOnce,submissionKey,notificationSummary} from '../lib/submission-guard.js';
 const SHEET_NAME = 'Listings';
 const HEADERS = [
@@ -6,6 +7,7 @@ const HEADERS = [
 ];
 
 export default async function handler(req,res){
+ if(isCityGuidePreview())return previewUnavailable(res);
   res.setHeader('Access-Control-Allow-Origin','*');
   res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers','Content-Type');

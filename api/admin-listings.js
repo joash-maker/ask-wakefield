@@ -1,3 +1,4 @@
+import {isCityGuidePreview,previewUnavailable} from '../lib/city-guide-preview.js';
 const SHEET_NAME='Listings';
 const HEADERS=[
   'Timestamp','Listing Name','Listing Type','Category','Audience','Venue / Address','Area / Postcode','Days & Times','Cost','Description',
@@ -6,6 +7,7 @@ const HEADERS=[
 const ALLOWED_STATUS=['New','Approved','Needs changes','Rejected'];
 
 export default async function handler(req,res){
+ if(isCityGuidePreview())return previewUnavailable(res);
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
   const body=req.body||{};

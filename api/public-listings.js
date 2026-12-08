@@ -1,3 +1,4 @@
+import {isCityGuidePreview,previewUnavailable} from '../lib/city-guide-preview.js';
 const SHEET_NAME = 'Listings';
 const HEADERS = [
   'Timestamp','Listing Name','Listing Type','Category','Audience','Venue / Address','Area / Postcode','Days & Times','Cost','Description',
@@ -5,6 +6,7 @@ const HEADERS = [
 ];
 
 export default async function handler(req,res){
+ if(isCityGuidePreview())return previewUnavailable(res);
   if(req.method!=='GET') return res.status(405).json({error:'Method not allowed'});
   try{
     if(!process.env.GOOGLE_SERVICE_ACCOUNT_JSON || !process.env.EVENTS_SHEET_ID) return res.status(503).json({error:'Directory unavailable'});

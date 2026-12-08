@@ -55,6 +55,8 @@ export function mergeConversationState(
   s.previousQuestion = s.question;
   s.question = delta.question;
   s.operation = delta.operation;
+  // A clarification applies to the immediate next turn only.
+  delete s.constraints.pendingEventParking;
   if (delta.newTopic) {
     s.includeCategories = [];
     s.excludeCategories = [];
@@ -272,6 +274,7 @@ export function commitRetrievedState(
     "journey",
     "serviceMenu",
     "pendingStation",
+    "pendingEventParking",
     "coffeeRequired",
     "dessertOnly",
     "time",

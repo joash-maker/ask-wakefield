@@ -48,10 +48,6 @@
   ],
   "crons": [
     {
-      "path": "/api/event-collector?source=rutland-mills",
-      "schedule": "51 5 * * *"
-    },
-    {
       "path": "/api/event-collector?source=experience",
       "schedule": "0 5 * * *"
     },

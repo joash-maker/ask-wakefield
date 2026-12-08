@@ -17,7 +17,7 @@ import type {
 import * as readers from "./providers/sourceReaders.js";
 import { asksStillOn } from "./openChat.ts";
 import {isCityGuidePreview} from "../city-guide-preview.js";
-import {readCityVenues,mergeCityVenueEvidence,readTheatreSession} from "../events/city-venues.js";
+import {readCityVenues,mergeCityVenueEvidence,readTheatreSession,respectCatalogueReview} from "../events/city-venues.js";
 import { loadCatalogueWeek } from "../events/catalogue.js";
 import {
   fetchCouncilSeasonalContext,
@@ -546,7 +546,8 @@ async function events(
         : "no-prior-list",
     );
   const cityPreview = isCityGuidePreview();
-  const cityEnabled=s.area==="Wakefield city centre"&&(cityPreview||process.env.AW_CITY_VENUES==="true");
+  const cityEnabled=s.area==="Wakefield city centre"&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
+    (process.env.VERCEL_ENV==="production"&&process.env.AW_CITY_VENUES!=="false"));
   const specificCityDay=cityEnabled&&s.weekday?weekdayInWindow(s.weekday,window):null;
   const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
   // Recheck a newly requested day against the full venue listings, not the
@@ -564,7 +565,8 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogue = cityPreview ? null : await loadCatalogueWeek(lookupWindow);
+    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled});
+    const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
       // catalogue answer would otherwise leave out the Christmas markets. A
@@ -577,7 +579,7 @@ async function events(
           (c: any) =>
             normal(c.title) === normal(title) && c.occurrenceDates?.length,
         );
-      const [council, tileyard] = await Promise.all([
+      const [council, tileyard, city] = await Promise.all([
         wanted("Wakefield Christmas Market")
           ? fetchCouncilSeasonalContext().catch(() => null)
           : null,
@@ -589,6 +591,7 @@ async function events(
               )
               .catch(() => null)
           : null,
+        cityEnabled ? readCityVenues(lookupWindow) : null,
       ]);
       const reviewed = [
         ...(council?.eventCards || []),
@@ -599,6 +602,11 @@ async function events(
         ...catalogue.filter((c: any) => !replaced.has(normal(c.title))),
         ...reviewed,
       ];
+      if(city&&!Array.isArray(catalogueResult)&&catalogueResult){
+        const eligible=respectCatalogueReview(city.events,catalogueResult.blocked);
+        raw=mergeCityVenueEvidence(eligible,raw);
+        cityCoveragePartial=city.partial;
+      }
       provenance = "weekly-catalogue-v1";
     } else {
       const [experience, wx, council, tileyard, supplement, city] = await Promise.all(
@@ -620,7 +628,7 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
-          cityEnabled ? readCityVenues(lookupWindow) : null,
+          cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true") ? readCityVenues(lookupWindow) : null,
         ],
       );
       raw = [

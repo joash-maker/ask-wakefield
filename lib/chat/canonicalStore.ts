@@ -1399,7 +1399,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     records = records.filter((r: any) => s.viewIds.includes(r.id));
   records = records.slice(0, 5);
   if (
-    !strict && !records.length &&
+    !strict && !records.length && !coffeeStreets.length &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {

@@ -53,6 +53,25 @@ async function ask(q,prior,verification="coffee-discovery-v1"){
 const first=await ask('Where can I get good food or coffee in Wakefield?');
 assert.equal(genericCalls,0);
 assert.match(first.reply,/Wakefield district/);assert.doesNotMatch(first.reply,/09:00|15:00|open until/);
+// Exact iPhone report: an "on [street]" reply answers our location question.
+const wood=await ask('Anything on wood street?',first);
+assert.equal(wood.state.topic,'food');
+assert.deepEqual(wood.state.constraints.coffeeStreets,['Wood Street']);
+assert.match(wood.reply,/options on Wood Street/);
+assert.match(wood.reply,/Wood Street Fixture/);
+assert.doesNotMatch(wood.reply,/Westgate Fixture|Wrong Street|Fixture Coffee|This week runs/);
+const streetOnly=await ask('Wood St, please',first);
+assert.deepEqual(streetOnly.state.constraints.coffeeStreets,['Wood Street']);
+const foodAtTime=await ask('10 am',first);
+const woodAtTime=await ask('Anything on Wood Street?',foodAtTime);
+assert.equal(woodAtTime.state.placeTime.hour,10);
+assert.match(woodAtTime.reply,/on Wood Street.*listed open at 10am/);
+const {extractIntentAndDelta}=await import('../lib/chat/intent.ts');
+const noFoodContext={...first.state,topic:'general',constraints:{},resultCards:[],viewIds:[]};
+assert.equal((await extractIntentAndDelta('Anything on Wood Street?',noFoodContext)).topic,'events');
+assert.equal((await extractIntentAndDelta('What’s on Wood Street this weekend?',first.state)).topic,'events');
+assert.equal((await extractIntentAndDelta('Are there events on Wood Street?',first.state)).topic,'events');
+
 const areaOnly=await ask('Wakefield city centre, please',first);
 assert.equal(areaOnly.state.area,'Wakefield city centre');
 assert.match(areaOnly.reply,/Fixture Coffee/);
@@ -118,6 +137,9 @@ assert.doesNotMatch(wide.reply,/What time|Westgate Fixture|Wood Street Fixture/)
 unknownServices=true;
 const unknown=await ask('Any cafes in Wakefield city centre?');assert.equal(unknown.sources.length,0);assert.match(unknown.reply,/couldn’t verify/);
 broken=true;
+const unverifiedStreet=await ask('Anything on Wood Street?',first);
+assert.match(unverifiedStreet.reply,/couldn’t verify coffee shops on Wood Street/);
+assert.equal(unverifiedStreet.state.resultCards.length,0);
 const unavailable=await ask('Where can I get coffee in Wakefield city centre?');assert.equal(unavailable.sources.length,0);assert.match(unavailable.reply,/couldn’t verify/);
 assert(calls>0);
 // A source shown only in the retrieval batch cannot leak into source chips.

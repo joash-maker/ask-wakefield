@@ -9,7 +9,7 @@ import {
   requestedPlaceTimeConstraint,
   outingServices,
 } from "./providers/sourceReaders.js";
-import { placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
+import { foodStreetReply, placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
 const norm = (s: string) =>
   s
@@ -134,6 +134,16 @@ export async function extractIntentAndDelta(
       ...(visitDate ? {dateRange:visitDate} : {}),
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
+  const streetReply = foodStreetReply(q, previous);
+  if (streetReply.length) return {
+    ...delta,
+    topic: "food",
+    operation: "filter",
+    reference: true,
+    clearSelection: true,
+    area: "Wakefield city centre",
+    requirements: { ...delta.requirements, coffeeStreets: streetReply },
+  };
   const music =
     /\b(?:music(?:al)?|gigs?|concerts?|live bands?|choirs?|jazz|blues|orchestra)\b/i.test(
       q,

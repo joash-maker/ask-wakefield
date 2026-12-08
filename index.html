@@ -597,7 +597,7 @@ function escapeHtml(value) {
 function displayCityCards(body, reply) {
   var blocks = reply.split(/\n\n+/);
   var cards = 0, more = null, ongoing = null, ongoingIntro = false;
-  if (!blocks.slice(0, 2).some(function(b) { return /^For Wakefield city on /i.test(b); }) ||
+  if (!blocks.slice(0, 2).some(function(b) { return /^For (?:Wakefield city on )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) /i.test(b); }) ||
       !blocks.slice(1).some(function(block) { return /^\*\*[^\n]+\*\*\n[^\n]+/.test(block); })) return;
   body.classList.add('result-bubble');
   body.textContent = '';

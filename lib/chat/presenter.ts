@@ -166,7 +166,7 @@ export function renderResponse(payload: VerifiedPayload) {
             : state.dateRange,
           {
             musicOnly: state.includeCategories.includes("music"),
-            cityCards: state.area === "Wakefield city centre" && !!(state.weekday || state.dateRange.kind === "day"),
+            cityCards: (state.area === "Wakefield city centre" || ctx.datedDistrictCards) && !!(state.weekday || state.dateRange.kind === "day"),
             showPrice: priceAsked,
             priceLabel: (r: any) => r.priceStatus === "free" ? "Free" : r.priceRaw || "Price not confirmed",
             limit: /\b(?:two|2) (?:options|ideas|suggestions|events)\b/i.test(state.question) ? 2 : null,
@@ -243,7 +243,7 @@ export function renderResponse(payload: VerifiedPayload) {
         running
           .map(
             (e: any) =>
-              `${state.area === "Wakefield city centre" ? "**" + e.title + "**" : e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
+              `${(state.area === "Wakefield city centre" || ctx.datedDistrictCards) ? "**" + e.title + "**" : e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
           )
           .join("\n\n");
       const note = "\n\nThis is a shortlist";
@@ -262,7 +262,7 @@ export function renderResponse(payload: VerifiedPayload) {
     if (ctx.nextMatch && !ctx.unsupported && !state.family)
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     question =
-      state.weekday || state.timeWindow
+      state.weekday || state.timeWindow || ctx.datedDistrictCards
         ? records.length
           ? "Would you like a closer look at one of these events?"
           : "Would you like to try another date or type of activity?"

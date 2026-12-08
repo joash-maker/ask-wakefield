@@ -564,7 +564,10 @@ async function events(
         : "no-prior-list",
     );
   const cityPreview = isCityGuidePreview();
-  const cityEnabled=s.area==="Wakefield city centre"&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
+  // A particular district day still includes city-centre venues. Only
+  // explicitly selected outlying towns should skip these venue checks.
+  const datedDistrict = !s.area && (window.kind === "day" || Boolean(s.weekday));
+  const cityEnabled=(s.area==="Wakefield city centre" || datedDistrict)&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
     (process.env.VERCEL_ENV==="production"&&process.env.AW_CITY_VENUES!=="false"));
   const specificCityDay=cityEnabled&&s.weekday?weekdayInWindow(s.weekday,window):null;
   const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
@@ -852,6 +855,7 @@ async function events(
         liveMusicToo,
         alsoRunning,
         cityCoveragePartial,
+        datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
         live,
         otherArea,

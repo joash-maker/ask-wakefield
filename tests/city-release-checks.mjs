@@ -41,9 +41,9 @@ globalThis.fetch=async(urlArg,opts={})=>{
 };
 const {default:handler}=await import('../api/chat.js');
 let counter=0;
-async function ask(){
+async function ask(question="What’s on this Saturday in Wakefield city centre?"){
  const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
- await handler({method:'POST',headers:{'x-forwarded-for':'prod-city-more-'+ ++counter},body:{stateToken:null,messages:[{role:'user',content:"What’s on this Saturday in Wakefield city centre?"}]}},res);
+ await handler({method:'POST',headers:{'x-forwarded-for':'prod-city-more-'+ ++counter},body:{stateToken:null,messages:[{role:'user',content:question}]}},res);
  assert.equal(res.code,200);
  assert.doesNotMatch(JSON.stringify(res.body),/private test note/);
  return res.body;
@@ -52,6 +52,9 @@ const moderated=await ask();
 assert.equal(moderated.verification,'weekly-catalogue-v1');
 assert.match(moderated.reply,/Independent Craft Fair/);
 assert.doesNotMatch(moderated.reply,/Beauty and the Beast/);
+const districtHeld=await ask("What’s on this Saturday in Wakefield?");
+assert.doesNotMatch(districtHeld.reply,/Beauty and the Beast/);
+assert.match(districtHeld.reply,/Independent Craft Fair/);
 held=false;
 const open=await ask();
 assert.match(open.reply,/Beauty and the Beast 2026/);

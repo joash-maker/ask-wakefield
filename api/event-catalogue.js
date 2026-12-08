@@ -1,8 +1,10 @@
+import {isCityGuidePreview,previewUnavailable} from '../lib/city-guide-preview.js';
 import {createSheetsStore,storeConfigured} from '../lib/events/store.js';
 import {buildCatalogue} from '../lib/events/catalogue.js';
 import {EVENT_SOURCES} from '../lib/events/sources.js';
 import {isAdmin,noStore} from '../lib/events/auth.js';
 export default async function handler(req,res){
+ if(isCityGuidePreview())return previewUnavailable(res);
  noStore(res);if(req.method!=='POST')return res.status(405).json({error:'Method not allowed'});
  if(!isAdmin(req))return res.status(401).json({error:'Authentication required'});
  if(!storeConfigured())return res.status(503).json({error:'Use AW’s existing Google service account and event spreadsheet to configure collector storage.'});

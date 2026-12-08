@@ -1,8 +1,10 @@
+import {isCityGuidePreview,previewUnavailable} from '../lib/city-guide-preview.js';
 import {collectSource} from '../lib/events/collector.js';
 import {getSource} from '../lib/events/sources.js';
 import {createSheetsStore,storeConfigured} from '../lib/events/store.js';
 import {isAdmin,isCron,noStore} from '../lib/events/auth.js';
 export default async function handler(req,res){
+ if(isCityGuidePreview())return previewUnavailable(res);
  noStore(res);
  if(!['GET','POST'].includes(req.method))return res.status(405).json({error:'Method not allowed'});
  if(!(req.method==='GET'?isCron(req):isAdmin(req)))return res.status(401).json({error:'Authentication required'});

@@ -68,7 +68,9 @@ const week=await ask("What's on this week in Wakefield?");
 assert.equal(week.verification,'weekly-catalogue-v1');
 assert.match(week.reply,/Castleford Craft/);assert.doesNotMatch(week.reply,/Next Week City Walk/);
 const city=await ask("What's happening in Wakefield City?",week);
-assert.equal(city.verification,'weekly-followup-v1');
+// A city question searches the same week again, so the capped district
+// shortlist cannot hide city events.
+assert.equal(city.verification,'weekly-catalogue-v1');
 assert.match(city.reply,/Wakefield city.*Monday 9 November 2026 to Sunday 15 November 2026/s);
 assert.match(city.reply,/Museum Art Session/);assert.doesNotMatch(city.reply,/Castleford Craft|Next Week City Walk|18 November/);
 assert.equal(city.state.constraints.eventWeek.start,'2026-11-09');
@@ -103,14 +105,14 @@ assert.equal(listedDrinks.verification,'outing-food-v2');assert.match(listedDrin
 // The alternative spelling must retain the same week too, even though the
 // generic topic scoper would otherwise call this a fresh request.
 const cityOn=await ask("What's on in Wakefield City?",week);
-assert.equal(cityOn.verification,'weekly-followup-v1');assert.equal(cityOn.state.constraints.eventWeek.start,week.state.constraints.eventWeek.start);
+assert.equal(cityOn.verification,'weekly-catalogue-v1');assert.equal(cityOn.state.constraints.eventWeek.start,week.state.constraints.eventWeek.start);
 const reset=await ask('Full list again',city);
 assert.match(reset.reply,/Castleford Craft/);assert.equal(reset.state.constraints.eventWeek.filters.area,undefined);
 const friday=await ask('Friday in Wakefield City?',city);
 assert.equal(friday.state.constraints.eventWeek.filters.day,'friday');
 assert.match(friday.reply,/Wakefield city on Friday 13 November 2026/);assert.doesNotMatch(friday.reply,/Museum Art Session/);
 const directCity=await ask("What's on this week in Wakefield City?");
-assert.equal(directCity.state.constraints.eventWeek.filters.area,'Wakefield city');assert.doesNotMatch(directCity.reply,/Castleford Craft/);
+assert.equal(directCity.state.constraints.eventWeek.filters.area,'Wakefield city centre');assert.doesNotMatch(directCity.reply,/Castleford Craft/);
 const nextWeek=await ask("What's on next week in Wakefield City?",city);
 assert.equal(nextWeek.state.constraints.eventWeek.start,'2026-11-16');assert.match(nextWeek.reply,/Next Week City Walk/);assert.doesNotMatch(nextWeek.reply,/Museum Art Session|Castleford Craft/);
 // Replay a correctly signed legacy token whose selected event lost dates

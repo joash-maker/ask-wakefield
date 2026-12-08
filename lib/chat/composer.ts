@@ -1,3 +1,4 @@
+import { strictPlaceEvidence } from "./place-evidence.js";
 import type { ConversationState, Retrieval } from "./types.ts";
 import { PLACES } from "../askwakefield-places-data.js";
 
@@ -354,6 +355,7 @@ export async function composeResponse<
     !retrieval.candidateIds.length ||
     // Dietary, allergy and access answers, and "too late" notices, stay exact.
     state.restrictions.length ||
+    strictPlaceEvidence(state.question) ||
     retrieval.context?.closed ||
     retrieval.records.some((r) => r.fields?.disposition === "closed-note")
   )

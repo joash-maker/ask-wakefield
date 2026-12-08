@@ -125,6 +125,64 @@ button:not(:disabled):active,.source-link:active,.chat-inline-link:active,.mobil
 #sendBtn:not(:disabled):active{background:#8f0f3b}
 .discover-card:active{transform:scale(.985)}
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+
+/* The city guide uses the same palette in the welcome, results and composer. */
+:root{--guide-paper:#fffaf4;--guide-ink:#252225;--guide-muted:#595359;--guide-line:#e8ddd5}
+.chat-wrap{background:var(--guide-paper);color:var(--guide-ink);border-color:var(--guide-line);box-shadow:0 16px 40px #30201b14;scroll-margin-top:8px;--chat-line:var(--guide-line)}
+.chat-wrap:not(.chat-active){height:auto;min-height:320px}
+.chat-header,.input-area,.chat-credit{background:#fffdf9}
+.chat-brand-name em,.msg-text a{color:#9d1747}
+.chat-brand-sub,.msg-label,.msg.user .msg-label,.chat-credit,.chat-credit span,.source-label,.fu-label{color:var(--guide-muted)!important}
+.msg-text{background:#fffdf9;border-color:var(--guide-line);line-height:1.58;color:var(--guide-ink)}
+.msg-text strong,.chat-credit a{color:var(--guide-ink)}
+.msg.user .msg-text{background:#f8e7ee;border-color:#f1d5e1}
+.new-chat-btn,.chip,.fu-chip,.copy-msg,.source-link,.result-more summary,.result-action{border:1px solid var(--guide-line);background:#fffdf9;color:var(--guide-ink)}
+.new-chat-btn:hover,.chip:hover,.fu-chip:hover,.copy-msg:hover,.source-link:hover,.result-action:hover{background:#f8e7ee}
+.source-link span:last-child{color:#9d1747}
+.input-area input{background:#fff;color:var(--guide-ink);border-color:#b5a6a5;min-height:44px}
+.input-area input::placeholder{color:var(--guide-muted)}
+#voiceBtn{background:#f8e7ee;color:#801136}
+.spin{border-color:#ead3dc;border-top-color:#b9144c}
+.msg-text .chat-inline-link{color:#94163f;background:#fffdf9;border-color:#e8c8d3;text-decoration:none}
+.msg-text .chat-inline-link:hover{background:#f8e7ee;border-color:#af4366}
+.result-bubble{display:grid;gap:12px;padding:0;background:none;border:0}
+.event-result{background:#fffdf9;border:1px solid var(--guide-line);border-radius:12px;padding:12px;display:grid;gap:5px;min-width:0}
+.event-result h3{margin:0;font-size:1.08rem;line-height:1.25}
+.event-meta,.result-note{color:var(--guide-muted);font-size:.89rem}
+.event-actions{display:flex;gap:7px;flex-wrap:wrap}
+.event-actions .chat-inline-link,.result-action{min-height:44px;margin:4px 0 0;padding:7px 10px;border-radius:8px;font:inherit;font-size:.82rem;font-weight:600}
+.result-more summary{min-height:44px;display:list-item;align-content:center;border-radius:8px;padding:8px 11px;cursor:pointer}
+.result-more[open] .event-result{margin-top:8px}
+.result-note{margin:0}
+.result-note:first-child{font-weight:700;color:var(--guide-ink)}
+@media(max-width:600px){
+ html{scroll-padding-top:64px}
+ .nav-inner{padding:7px 16px}.nav-links .nav-ask{min-height:44px;display:grid;place-items:center}
+ .hero{margin:10px 12px 0}.hero-content{padding:15px 16px 16px}
+ .hero-title{font-size:clamp(30px,8vw,39px);letter-spacing:-.85px}
+ .hero-title br{display:none}.hero-title br::after{content:" "}
+ .hero-eyebrow{font-size:10px;letter-spacing:.1em;margin:0 0 6px}
+ .hero-badge,.hero-desc,.hero-actions{display:none}
+ .assistant-section{padding:12px 12px 0;display:block}
+ .assistant-section>.section-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .chat-wrap:not(.chat-active){min-height:0}
+ .chat-wrap.chat-active{height:calc(100dvh - 128px - env(safe-area-inset-bottom));min-height:260px}
+ .chat-header{padding:8px 10px}.chat-brand-name{font-size:22px;white-space:nowrap}
+ .new-chat-btn span{display:none}.new-chat-btn{padding:5px}.new-chat-btn svg{width:17px;height:17px}
+ .chat-wrap:not(.chat-active) .msg-label{display:none}
+ .messages{padding:11px;gap:12px}
+ .msg{max-width:100%}.msg.user{max-width:92%}.msg-text{padding:8px 10px}.result-bubble{padding:0}
+ .chip-wide{display:none}
+ .chips{padding:6px 9px;gap:5px}.chip{font-size:12px;padding:5px 9px}
+ .input-area{position:sticky;bottom:0;padding:7px 9px 4px}
+ .input-area input{padding:8px}
+ .chat-credit{padding:0 9px 6px;font-size:11px}
+}
+@media(max-width:360px){
+ .hero-content{padding-top:10px;padding-bottom:11px}
+ .hero-eyebrow{font-size:9px;letter-spacing:.06em}
+ .chat-brand-sub{display:none}
+}
 </style>
 
 <!-- Vercel Web Analytics -->
@@ -154,7 +212,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .aw-embedded .chat-header{padding:12px}.aw-embedded .messages{padding:12px}
 </style>
 <a class="skip" href="#assistant">Skip to the assistant</a>
-<nav class="site-nav" aria-label="Main navigation"><div class="nav-inner"><a class="wordmark" href="/">ask<span>wakefield</span><span aria-hidden="true">.</span></a><div class="nav-links"><a href="#discover">Explore the district</a><a href="/activities">Clubs &amp; activities</a><a class="nav-contribute" href="#contribute">Get listed</a><a class="nav-ask" href="#assistant">Ask a question ↗︎</a></div></div></nav>
+<nav class="site-nav" aria-label="Main navigation"><div class="nav-inner"><a class="wordmark" href="/">ask<span>wakefield</span><span aria-hidden="true">.</span></a><div class="nav-links"><a href="#discover">Explore the district</a><a href="/activities">Clubs &amp; activities</a><a class="nav-contribute" href="#contribute">Get listed</a><a class="nav-ask" href="#assistant">Ask a question</a></div></div></nav>
 
 <div class="marquee-wrap">
   <div class="marquee-track">
@@ -189,10 +247,10 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <div class="hero-content">
     <div class="hero-left">
       <div class="hero-eyebrow">Wakefield · Pontefract · Castleford · and beyond</div>
-      <h1 class="hero-title">Your district.<br/>A little <em>closer.</em></h1>
+      <h1 class="hero-title">Your district.<br/> A little <em>closer.</em></h1>
       <p class="hero-desc">Find a day out. Discover your next coffee spot. Get help with everyday local questions. One place to start, wherever you are in the district.</p>
       <div class="hero-actions">
-        <a class="hero-cta" href="#assistant">Ask a local question ↗︎</a>
+        <a class="hero-cta" href="#assistant">Ask a local question</a>
         <a class="hero-cta secondary" href="#discover">Discover Wakefield</a>
       </div>
     </div>
@@ -219,7 +277,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <h2 class="section-title" id="ask-title">What would you like to know?</h2>
       <p class="section-intro">Ask about events, family activities, food and coffee, sport, clubs, transport or local services. For things that change, Ask Wakefield checks current sources where available.</p>
     </div>
-    <div class="quick-asks" aria-label="Question ideas"><button type="button" onclick="askFromDiscover('What free things can we do in Wakefield this weekend?')">Free things this weekend ↗︎</button><button type="button" onclick="askFromDiscover('Suggest indoor activities for a rainy day with children in the Wakefield district.')">A rainy day with the kids ↗︎</button><button type="button" onclick="askFromDiscover('Help me find official parking information for Wakefield city centre.')">Parking in town ↗︎</button></div>
+    <div class="quick-asks" aria-label="Question ideas"><button type="button" onclick="askFromDiscover('What free things can we do in Wakefield this weekend?')">Free things this weekend</button><button type="button" onclick="askFromDiscover('Suggest indoor activities for a rainy day with children in the Wakefield district.')">A rainy day with the kids</button><button type="button" onclick="askFromDiscover('Help me find official parking information for Wakefield city centre.')">Parking in town</button></div>
     <div class="section-note">Independent service. Source links where available. Check important details before travelling.</div>
   </div>
 
@@ -254,9 +312,9 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
         <button class="chip" onclick="sendMsg('What\'s on this week in Wakefield?')">What's on</button>
         <button class="chip" onclick="sendMsg('What free or low-cost things can families do in Wakefield this week?')">Families</button>
         <button class="chip" onclick="sendMsg('Where can I get good food or coffee in Wakefield?')">Food &amp; coffee</button>
-        <button class="chip" onclick="sendMsg('What sports, gyms, running clubs, swimming and fitness activities are available in Wakefield?')">Sports &amp; fitness</button>
-        <button class="chip" onclick="sendMsg('What local clubs, walking groups and community groups can I join in Wakefield?')">Clubs &amp; community</button>
-        <button class="chip" onclick="sendMsg('Help me with a Wakefield local service such as bins, parking or transport.')">Local services</button>
+        <button class="chip chip-wide" onclick="sendMsg('What sports, gyms, running clubs, swimming and fitness activities are available in Wakefield?')">Sports &amp; fitness</button>
+        <button class="chip chip-wide" onclick="sendMsg('What local clubs, walking groups and community groups can I join in Wakefield?')">Clubs &amp; community</button>
+        <button class="chip chip-wide" onclick="sendMsg('Help me with a Wakefield local service such as bins, parking or transport.')">Local services</button>
       </div>
 
       <div class="input-area">
@@ -399,7 +457,7 @@ function greeting() {
   return 'Good evening';
 }
 function welcomeText() {
-  return greeting() + ". I can help with what's on, food and coffee, family activities, sport, clubs, transport and local services across Wakefield. For things that change, I'll check current sources where available.";
+  return greeting() + ". What would you like to find in Wakefield? Ask what’s on, where to go or how to get there.";
 }
 document.getElementById('welcomeMsg').textContent = welcomeText();
 
@@ -496,7 +554,7 @@ function fmt(t) {
     .replace(/'/g,'&#039;');
 
   // Protect Markdown links first so their URLs are not exposed or re-linked.
-  // Example: [WX event page ↗︎](https://example.com) becomes a clean clickable label.
+  // Example: [WX event page](https://example.com) becomes a clean clickable label.
   var links = [];
   value = value.replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, function(_, label, url) {
     var token = '%%AW_LINK_' + links.length + '%%';
@@ -534,8 +592,89 @@ function escapeHtml(value) {
     .replace(/'/g,'&#039;');
 }
 
+// Render only our verified three-line event blocks as cards. Everything else
+// still uses the plain-text formatter, including copied chat and older replies.
+function displayCityCards(body, reply) {
+  var blocks = reply.split(/\n\n+/);
+  var cards = 0, more = null, ongoing = null, ongoingIntro = false;
+  if (!blocks.slice(0, 2).some(function(b) { return /^For Wakefield city on /i.test(b); }) ||
+      !blocks.slice(1).some(function(block) { return /^\*\*[^\n]+\*\*\n[^\n]+/.test(block); })) return;
+  body.classList.add('result-bubble');
+  body.textContent = '';
+  function panel(label, parent) {
+    var details = document.createElement('details');
+    details.className = 'result-more';
+    var summary = document.createElement('summary');
+    summary.textContent = label;
+    details.appendChild(summary);
+    parent.appendChild(details);
+    return details;
+  }
+  blocks.forEach(function(block) {
+    if (/^Also running at the moment\n/.test(block)) {
+      ongoing = panel('Also running', body);
+      block = block.split('\n').slice(1).join('\n');
+      ongoingIntro = true;
+    }
+    var card = block.match(/^\*\*([^\n]+)\*\*\n([^\n]+)(?:\n(\[[^\n]+\]\(https:\/\/[^\n]+\)))?$/);
+    if (!card) {
+      var note = document.createElement('p');
+      note.className = 'result-note';
+      note.innerHTML = fmt(block);
+      (ongoingIntro ? ongoing : body).appendChild(note);
+      if (!ongoingIntro) ongoing = null;
+      ongoingIntro = false;
+      return;
+    }
+    var el = document.createElement('article');
+    el.className = 'event-result';
+    var title = document.createElement('h3');
+    title.textContent = card[1];
+    var meta = document.createElement('div');
+    meta.className = 'event-meta';
+    meta.textContent = card[2];
+    var actions = document.createElement('div');
+    actions.className = 'event-actions';
+    if (card[3]) actions.innerHTML = fmt(card[3]);
+    if (!ongoing) {
+      var park = document.createElement('button');
+      park.type = 'button';
+      park.className = 'result-action';
+      park.textContent = 'Parking';
+      park.setAttribute('aria-label', 'Parking for ' + card[1]);
+      park.dataset.askParking = card[1];
+      actions.appendChild(park);
+    }
+    el.append(title, meta, actions);
+    if (!ongoing && ++cards > 3 && !more) more = panel('Show more events', body);
+    (ongoing || more || body).appendChild(el);
+  });
+}
+msgsEl.addEventListener('click', function(event) {
+  var button = event.target.closest && event.target.closest('button[data-ask-parking]');
+  if (button) sendMessage('Where can I park for ' + button.dataset.askParking + '?');
+});
+
 function renderSources(sources, afterEl, isLive) {
   if (!Array.isArray(sources) || !sources.length) return;
+  function sourceIdentity(value) {
+    try {
+      var u = new URL(value);
+      Array.from(u.searchParams.keys()).forEach(function(key) {
+        if (/^utm_|^(?:gclid|fbclid|g_mp)$/i.test(key)) u.searchParams.delete(key);
+      });
+      return u.href.replace(/\/$/, '');
+    } catch(e) { return value; }
+  }
+  var seen = new Set(Array.from(afterEl.querySelectorAll('a[href]'), function(a) { return sourceIdentity(a.href); }));
+  sources = sources.filter(function(source) {
+    if (!source || !/^https:\/\//i.test(source.url)) return false;
+    var id = sourceIdentity(source.url);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  if (!sources.length) return;
   var wrap = document.createElement('div');
   wrap.className = 'source-list';
   var label = document.createElement('div');
@@ -552,7 +691,7 @@ function renderSources(sources, afterEl, isLive) {
     var title = document.createElement('span');
     title.textContent = source.title || source.url;
     var open = document.createElement('span');
-    open.textContent = 'Open ↗︎';
+    open.textContent = 'Open';
     a.appendChild(title);
     a.appendChild(open);
     wrap.appendChild(a);
@@ -575,7 +714,14 @@ function sendMessage(override) {
     return;
   }
 
-  if (chatWrap) chatWrap.classList.add('chat-active');
+  if (chatWrap) {
+    var first = !chatWrap.classList.contains('chat-active');
+    chatWrap.classList.add('chat-active');
+    if (first && window.matchMedia && window.matchMedia('(max-width: 600px)').matches) {
+      inputEl.blur();
+      requestAnimationFrame(function() { chatWrap.scrollIntoView({block:'start'}); });
+    }
+  }
   // Suggestions belong to the latest answer, not to a later topic's state.
   if (msgsEl.querySelectorAll) msgsEl.querySelectorAll('.followup-chips').forEach(function(group) { group.remove(); });
   isSending = true;
@@ -638,6 +784,7 @@ function sendMessage(override) {
       if (!data || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('Invalid chat response');
       var reply = data.reply;
       bBody.innerHTML = fmt(reply);
+      displayCityCards(bBody, reply);
       if (xhr.status < 200 || xhr.status >= 300) { throw new Error('HTTP ' + xhr.status); }
       chatHistory.push({ role: 'assistant', content: reply });
       if (data && Object.prototype.hasOwnProperty.call(data, 'stateToken')) stateToken = data.stateToken || null;
@@ -684,7 +831,7 @@ function sendMessage(override) {
     saveChat();
     isSending = false;
     sendBtn.disabled = false;
-    inputEl.focus();
+    if (!window.matchMedia || !window.matchMedia('(max-width: 600px)').matches) inputEl.focus();
   };
 
   xhr.onerror = function() {
@@ -868,6 +1015,7 @@ function appendCopyLink(label, url, seen, parts) {
 }
 
 function plainTextFromNode(node, seen, parts) {
+  if (node.nodeType === 1 && node.matches('button, summary')) return;
   if (!node) return;
   if (node.nodeType === 3) {
     parts.push(node.textContent);

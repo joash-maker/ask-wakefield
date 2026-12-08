@@ -77,6 +77,8 @@ export function renderResponse(payload: VerifiedPayload) {
   let reply = "",
     question = "";
   const mode = retrieval.mode;
+  const priceAsked = /\b(?:prices?|costs?|how much)\b/i.test(state.question);
+  const parking = mode === "event-parking" || mode === "event-parking-food";
   const sourceRecords = records;
   const sources = sourceRecords.flatMap((r) =>
     r.entityType === "guidance"
@@ -164,6 +166,10 @@ export function renderResponse(payload: VerifiedPayload) {
             : state.dateRange,
           {
             musicOnly: state.includeCategories.includes("music"),
+            cityCards: state.area === "Wakefield city centre" && !!(state.weekday || state.dateRange.kind === "day"),
+            showPrice: priceAsked,
+            priceLabel: (r: any) => r.priceStatus === "free" ? "Free" : r.priceRaw || "Price not confirmed",
+            limit: /\b(?:two|2) (?:options|ideas|suggestions|events)\b/i.test(state.question) ? 2 : null,
             brief:
               state.operation !== "more" &&
               !/\b(?:show all|full list|whole list|the rest|everything)\b/i.test(
@@ -214,8 +220,14 @@ export function renderResponse(payload: VerifiedPayload) {
       reply =
         "I cannot verify that extra requirement from the event pages. I’ve kept your original dates and requirements.";
     if (!records.length && state.family)
-      reply =
-        "I could not confirm children’s suitability from the event pages. Some event pages could not be read. Please check the organiser’s page before planning a visit.";
+      reply = "I could not confirm children’s suitability for any event" +
+        (state.dateRange ? " for " + dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : "") +
+        (state.timeWindow ? " in the " + state.timeWindow.label : "") +
+        (state.area ? " in " + state.area : "") + " from the listings I checked." +
+        (ctx.familySourceUnavailable ? " Some event pages could not be read." : "");
+    if (state.family && state.ages.length && records.some(r =>
+        r.fields.minAge == null && r.fields.maxAge == null))
+      reply += "\n\nThese are advertised for families. I haven’t confirmed a specific age range for every event.";
     if (ctx.live && state.dateRange) {
       const when = dateLabel(
         state.weekday ? dayInRange(state) : state.dateRange.start,
@@ -225,13 +237,13 @@ export function renderResponse(payload: VerifiedPayload) {
       else reply = "Here are the live performances I found.\n\n" + reply;
     }
     const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
-    if (running.length) {
+    if (running.length && !state.family) {
       const block =
         "\n\nAlso running at the moment\nI haven’t confirmed today’s opening for these, so check before you go.\n\n" +
         running
           .map(
             (e: any) =>
-              `${e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
+              `${state.area === "Wakefield city centre" ? "**" + e.title + "**" : e.title}\n${e.venue ? e.venue + " · " : ""}until ${dateLabel(e.endDate)}\n[Event details](${e.url})`,
           )
           .join("\n\n");
       const note = "\n\nThis is a shortlist";
@@ -326,7 +338,7 @@ export function renderResponse(payload: VerifiedPayload) {
         time = timesForCard({ ...r, dates });
       if (mode === "event-parking" || mode === "event-parking-food")
         reply = sections.parking?.length
-          ? parkingConversation(r.title, sections.parking)
+          ? parkingConversation(r.title, sections.parking, sections.hoursPublished === true)
           : `I still have ${r.title}${r.venue ? " at " + r.venue : ""}, but I couldn’t confirm a suitable car park from its event page.`;
       else if (mode === "event-time") {
         const sessions = cleanSessionTimes(r.sessionTimes).filter((s) =>
@@ -415,7 +427,7 @@ export function renderResponse(payload: VerifiedPayload) {
       }
       if (mode === "event-plan") {
         if (sections.parking?.length)
-          reply += "\n\n" + parkingConversation(r.title, sections.parking);
+          reply += "\n\n" + parkingConversation(r.title, sections.parking, sections.hoursPublished === true);
         const phases = ctx.phaseIds || [];
         reply +=
           "\n\n" +
@@ -451,13 +463,13 @@ export function renderResponse(payload: VerifiedPayload) {
           reply +=
             "\n\nKitchen or food-counter closing times aren’t confirmed for every option. Drink-counter service until closing isn’t confirmed.";
       }
-      if (state.family && !r.familyVerified)
+      if (!parking && state.family && !r.familyVerified)
         reply =
           "I couldn’t confirm children’s suitability for " +
           r.title +
           ".\n\n" +
           reply;
-      if (state.family && r.familyVerified)
+      if (!parking && state.family && r.familyVerified)
         reply =
           "Yes. " + r.title + " is listed as family-friendly.\n\n" + reply;
       if (fields.refreshFailed)
@@ -507,6 +519,10 @@ export function renderResponse(payload: VerifiedPayload) {
       mode === "place-hours"
         ? "Would you like another option in the same area?"
         : "What day are you thinking of going?";
+  } else if (mode === "strict-hot-chocolate" && records[0]) {
+    const r = records[0];
+    reply = `${r.title} at Trinity Walk is listed open at ${clockLabel(r.fields.minute)} on ${dateLabel(ctx.date)}. The branch lists ${clockLabel(r.fields.opens)} to ${clockLabel(r.fields.closes)}, and the published menu lists hot chocolate. I can’t confirm stock or any last-minute change to hours.` +
+      `\n\n[Branch opening hours](${r.sourceUrl}) · [Hot chocolate menu](${r.fields.menuSourceUrl})`;
   } else if (mode === "place-list") {
     const scope = state.area || "the Wakefield district";
     reply = records.length
@@ -526,7 +542,12 @@ export function renderResponse(payload: VerifiedPayload) {
                 )}.${state.operation === "hours" ? hoursLine(r, state.weekday) : ""}`,
           )
           .join("\n\n")
-      : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
+      : ctx.strict
+        ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
+        : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
+    if (ctx.strict && records.length)
+      reply += "\n\n" + records.map(r => `[${r.title} menu](${r.fields.hotChocolateSource})`).join("\n") +
+        "\n\nThose are published branch hours, not a guarantee of availability on the day.";
     if (/nearby|near me|close by/i.test(state.question))
       reply +=
         "\n\nI haven’t checked walking distances" +

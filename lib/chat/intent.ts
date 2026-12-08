@@ -156,7 +156,10 @@ export async function extractIntentAndDelta(
   )
     needs.push("food");
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
+  const datedLeisure = isLeisureDiscovery(q) &&
+    /\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|afternoon|morning|evening|\d{1,2} [a-z]+ 20\d{2})\b/i.test(q);
   const isEvent =
+    datedLeisure ||
     christmasMarkets ||
     /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(
       q,
@@ -310,7 +313,7 @@ export async function extractIntentAndDelta(
     )
   )
     delta.anyCategory = true;
-  const weekday = q
+  let weekday = q
     .match(
       /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i,
     )?.[1]
@@ -318,6 +321,17 @@ export async function extractIntentAndDelta(
   // Tonight is a London-local calendar date, not a request for clarification.
   // Apply only to event discovery, not a café's opening-hours enquiry.
   let range = eventWeekWindow(q);
+  // A written calendar date takes precedence over a relative weekday.
+  const explicitDate = topic === "events" && q.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
+  if (explicitDate) {
+    const month = ["january","february","march","april","may","june","july","august","september","october","november","december"].indexOf(explicitDate[2].toLowerCase()) + 1;
+    const d = explicitDate[3] + "-" + String(month).padStart(2, "0") + "-" + explicitDate[1].padStart(2, "0");
+    const parsed = new Date(d + "T12:00:00Z");
+    if (Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === d) {
+      range = { kind: "day", start: d, end: d, from: d, today: cal.today };
+      weekday = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][parsed.getUTCDay()];
+    }
+  }
   if (!range && topic === "events" && /\b(?:tonight|this evening)\b/i.test(q) && !weekday)
     range = eventWeekWindow("today");
   if (!range && /\bweekend\b/i.test(q))
@@ -384,6 +398,10 @@ export async function extractIntentAndDelta(
   if (/\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q)) delta.family = true;
   const age = q.match(/\b(?:aged?|ages?)\s+(\d{1,2})\s*(?:and|&)\s*(\d{1,2})/i);
   if (age) delta.ages = [+age[1], +age[2]];
+  if (/\b(?:include (?:non.family events|adult events|events for adults)|(?:remove|clear|drop) (?:the )?(?:family|kids?|children.?s) filter|(?:not|no longer) (?:just |only )?for (?:the )?(?:kids?|children)|(?:all|any) ages welcome isn.t (?:needed|required))\b/i.test(q)) {
+    delta.family = false;
+    delta.ages = [];
+  }
   if (needs.length) delta.needs = needs;
   if (/food\s+or\s+(?:a\s+)?coffee/i.test(q)) delta.needs = ["coffee"];
   if (
@@ -468,7 +486,7 @@ export async function extractIntentAndDelta(
   // "What's happening in the heart of Wakefield?" is a fresh, broad look at the
   // city. Search again rather than filtering an earlier shortlist, keep any
   // chosen day, and drop a music or time filter the visitor did not repeat.
-  const broad =
+  const broad = datedLeisure ||
     /what(?:[’']s| is) (?:on|happening)|anything (?:on|happening|going on)|\bhappening\b|\bgoing on\b|things to do|\bevents?\b|anything (?:for )?free|(?:anything|what) else\b/i.test(
       q,
     );

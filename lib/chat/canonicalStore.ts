@@ -38,6 +38,7 @@ import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
 import { requirementAnswer } from "../chat-requirements.js";
 import { activityDiscovery } from "../activity-discovery.js";
+import { strictPlaceEvidence, reviewedHotChocolate } from "./place-evidence.js";
 import { verifyHotChocolate } from "../coffee-discovery.js";
 import {
   selectedOuting,
@@ -130,6 +131,23 @@ const marketUrls: Record<string, string> = {
 // a local residents' guide (updated 31 October 2026) and The Hepworth.
 // Checked by hand on 28 November 2026 and expires with the market.
 function reviewedParking(record: CanonicalRecord) {
+  // Reviewed for the council's named Wood Street market, not reused for later editions.
+  if (record.title === "Wakefield Christmas Market" &&
+      record.startDate?.startsWith("2026-12-") &&
+      londonCalendar().today <= "2026-12-13") {
+    const sections = record.fields.sections || {};
+    return {
+      parking: [
+        "Try Trinity Walk car park (WF1 1QQ). Use the main entrance from Marsh Way (A61). The operator lists it as open 24 hours; check charges before you go.",
+        ...(sections.parking || []).map((line: string) => line.replace(/\s*I have not confirmed a suitable car park\./i, "")),
+      ],
+      parkingLinks: [
+        {title:"Trinity Walk parking and charges",url:"https://trinitywalk.com/centre-information/parking/"},
+        ...(sections.parkingLinks || []),
+      ],
+      hoursPublished: true,
+    };
+  }
   if (record.fields.sections?.parking?.length) return null;
   if (record.venue === "Theatre Royal Wakefield") return {
     parking: ["The theatre lists Merchant Gate Multi-Storey (WF1 2QN) and Unity House (WF1 1ED) among its closest car parks. Check the car park’s current charges and opening hours before you go."],
@@ -213,7 +231,7 @@ async function eventDetail(s: ConversationState, messages: any[]) {
     ...(detail?.eventDetailCard || {}),
     sourceUrl: source || prior.sourceUrl,
   };
-  if (s.family) raw = (await readers.verifyWeeklyFamilyCards([raw]))[0] || raw;
+  if (s.family && s.operation !== "parking") raw = (await readers.verifyWeeklyFamilyCards([raw]))[0] || raw;
   let record = canonicalise(raw);
   record.id = prior?.id || record.id;
   record.fields.id = record.id;
@@ -591,7 +609,7 @@ async function events(
               )
               .catch(() => null)
           : null,
-        cityEnabled ? readCityVenues(lookupWindow) : null,
+        cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
       ]);
       const reviewed = [
         ...(council?.eventCards || []),
@@ -628,7 +646,7 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
-          cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true") ? readCityVenues(lookupWindow) : null,
+          cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true") ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
         ],
       );
       raw = [
@@ -653,7 +671,9 @@ async function events(
   // seasonal draw, so a general look at a day or week keeps them too.
   const prefer = s.includeCategories.includes("music")
     ? musicEventCard
-    : marketCard;
+    : s.family
+      ? (r: any) => r.familyVerified || /\b(?:family|children|kids)\b/i.test([r.title, r.description].join(" "))
+      : marketCard;
   raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
   raw = await readers.verifyWeeklySessionCards(raw, lookupWindow);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
@@ -747,7 +767,9 @@ async function events(
     (!s.timeWindow || fitsTimeWindow(r, s.timeWindow)) &&
     (!s.freeOnly || r.priceStatus === "free") &&
     (!s.paidOnly || ["paid", "variable"].includes(r.priceStatus || "")) &&
-    (!s.family || Boolean(r.familyVerified)) &&
+    (!s.family || (Boolean(r.familyVerified) && s.ages.every(age =>
+      (r.fields.minAge == null || age >= r.fields.minAge) &&
+      (r.fields.maxAge == null || age <= r.fields.maxAge)))) &&
     s.includeCategories.every((c) => r.categories.includes(c)) &&
     !s.excludeCategories.some((c) => r.categories.includes(c));
   selected = selected.filter(matches);
@@ -830,6 +852,7 @@ async function events(
         liveMusicToo,
         alsoRunning,
         cityCoveragePartial,
+        familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(
@@ -857,6 +880,7 @@ function fitsTimeWindow(
   // A drop-in market or fair can be visited after its published start.
   // Fixed-start performances stay on the start-time rule.
   const dropIn =
+    r.fields.dropIn === true ||
     /\b(?:christmas market|festive market|craft fair|gift fair)\b/i.test(r.title) &&
     !r.fields.performanceStart;
   return (
@@ -1047,15 +1071,22 @@ async function outingFood(
   let suitable = pool.filter(
     (p: any) => serviceMatch(p) && optionFits(p, window, plan),
   );
+  const strict = strictPlaceEvidence(s.question);
+  // A menu claim and a dated opening interval are both required. A coffee
+  // flag, a generic brand page or a nearby closed venue cannot fill the gap.
+  if (strict) suitable = suitable.filter((p: any) =>
+    Boolean(p.sourceUrl) && window.dates?.length &&
+    window.dates.every((d: string) => p.dates?.includes(d)) &&
+    (!plan.needs.includes("hot_chocolate") || (p.hotChocolateMenu && p.menuSourceUrl)));
   const chocolateUnknown =
-    !suitable.length && plan.needs.includes("hot_chocolate");
+    !strict && !suitable.length && plan.needs.includes("hot_chocolate");
   if (chocolateUnknown)
     suitable = pool.filter(
       (p: any) =>
         optionServices(p).includes("coffee") && optionFits(p, window, plan),
     );
   // A confirmed menu goes first, but must not hide places that stay open.
-  if (!chocolateUnknown && plan.needs.every((n: string) => ["coffee", "hot_chocolate"].includes(n)) && plan.needs.includes("hot_chocolate"))
+  if (!strict && !chocolateUnknown && plan.needs.every((n: string) => ["coffee", "hot_chocolate"].includes(n)) && plan.needs.includes("hot_chocolate"))
     suitable = [
       ...suitable,
       ...pool.filter(
@@ -1068,7 +1099,7 @@ async function outingFood(
   const needsSeating =
     /sit(?:ting)? down|seating/i.test(s.question) || previous.seating;
   if (needsSeating) suitable = suitable.filter((p: any) => p.dineIn === true);
-  const closed = pool.filter(
+  const closed = strict ? [] : pool.filter(
     (p: any) =>
       (serviceMatch(p) ||
         (chocolateUnknown && optionServices(p).includes("coffee"))) &&
@@ -1219,6 +1250,29 @@ function publishedFood(
   };
   return g;
 }
+function reviewedCityDrink(s: ConversationState): Retrieval | null {
+  if (!strictPlaceEvidence(s.question) || s.restrictions.length ||
+      /\b(?:away from|not near|instead of|anywhere else|another|other than|avoid|before|after)\b/i.test(s.question) ||
+      s.needs.some(n => n !== "hot_chocolate")) return null;
+  const known = s.resultCards.find(c => c.id === s.constraints.eventFocus?.id);
+  const market = known?.title === "Wakefield Christmas Market" ||
+    s.selectedName === "Wakefield Christmas Market";
+  const central = !s.area || s.area === "Wakefield city centre";
+  if (!central || (!market && s.area !== "Wakefield city centre")) return null;
+  if (known && !market && known.venue !== "Theatre Royal Wakefield" && known.venue !== "Wakefield Museum") return null;
+  const date = s.weekday && s.dateRange ? weekdayInWindow(s.weekday, s.dateRange) :
+    s.dateRange?.kind === "day" ? s.dateRange.start : null;
+  const minute = outingTime(s.question, false);
+  const matches = reviewedHotChocolate({date, minute, today:londonCalendar().today});
+  if (!matches.length) return null;
+  const records = matches.map(p => canonicalise({
+    title: p.name, address: p.address, sourceUrl: p.hoursUrl, menuSourceUrl: p.menuUrl,
+    branchMenuEvidence: p.branchMenuEvidence, opens: p.opens, closes: p.closes, minute: p.minute,
+    services: ["hot_chocolate"]
+  }, "place"));
+  return base(records, "strict-hot-chocolate", "reviewed-branch-menu-hours",
+    { recordsReplace: false, allRecords: [...s.resultCards, ...records], date });
+}
 async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   let working = s;
   if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s)) && !theatreDrinkContext(s)) {
@@ -1251,12 +1305,13 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const outing = await outingFood(working, messages);
   if (outing) return outing;
-  if (s.lastIntent === "food.open_at")
+  const strict = strictPlaceEvidence(s.question);
+  if (!strict && s.lastIntent === "food.open_at")
     return (
       publishedFood(s, messages) ||
       base([], "place-list", "published-place-options")
     );
-  if (s.selectedName || s.selectedId) {
+  if (!strict && (s.selectedName || s.selectedId)) {
     const named = await namedPlace(s);
     if (named) return named;
   }
@@ -1289,6 +1344,10 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       (p: any) =>
         p.businessStatus === "OPERATIONAL" &&
         p.serviceVerified === true &&
+        (!strict || (
+          Boolean(context.constraint) && p.timeMatch === true &&
+          Boolean(p.weekdayDescriptions?.length) && Boolean(p.hotChocolateSource)
+        )) &&
         (context.constraint ? p.timeMatch === true : p.timeMatch !== false),
     )
     .map((p: any) =>
@@ -1319,7 +1378,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     records = records.filter((r: any) => s.viewIds.includes(r.id));
   records = records.slice(0, 5);
   if (
-    !records.length &&
+    !strict && !records.length &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {
@@ -1338,6 +1397,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     if (g) return g;
   }
   return base(records, "place-list", "coffee-discovery-v1", {
+    strict,
     coffeeDiscovery: {
       area: s.area,
       hotChocolate: needs.includes("hot_chocolate"),
@@ -1465,12 +1525,17 @@ export async function queryAndFilterCanonicalRecords(
       recordsReplace: false,
     });
   if (
+    !strictPlaceEvidence(state.question) &&
     !["events"].includes(state.topic) &&
     !state.constraints.outing?.eventId &&
     !state.constraints.outing?.anchor
   ) {
     const k = registeredKnowledge(state, messages);
     if (k) return k;
+  }
+  if (state.topic === "food") {
+    const checked = reviewedCityDrink(state);
+    if (checked) return checked;
   }
   const providers: Record<
     string,

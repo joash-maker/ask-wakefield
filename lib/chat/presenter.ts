@@ -21,10 +21,10 @@ const mapAction = (name: string, address: string | null | undefined, postcode?: 
   return `[Show on map](https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ", " + withCode).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16))})`;
 };
 const cafeReason = (r: CanonicalRecord) => {
-  const reviewed = r.providerIds?.map(id => placeReasons[id]).find(Boolean);
-  if (reviewed) return reviewed.source ? `${reviewed.text} [Venue guide](${reviewed.source})` : reviewed.text;
   const bothDrinks = r.services?.includes("hot_chocolate") && r.services?.includes("coffee");
   if (bothDrinks) return "Serves hot chocolate and coffee.";
+  const reviewed = r.providerIds?.map(id => placeReasons[id]).find(Boolean);
+  if (reviewed) return reviewed.source ? `${reviewed.text} [Venue guide](${reviewed.source})` : reviewed.text;
   const menus = [
     r.services?.includes("hot_chocolate") && "hot chocolate",
     r.fields.servesLunch === true && "lunch",

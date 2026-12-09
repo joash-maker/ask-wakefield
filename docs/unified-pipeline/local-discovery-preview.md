@@ -7,3 +7,6 @@
 - Regression coverage is in `tests/local-activities-discovery-checks.mjs`, alongside existing catalogue, continuity and browser entry-point tests.
 
 - “Where can I play…?” defaults to district-wide discovery without a named town. Reviewed racquet and basketball venues, plus social pickleball at Minsthorpe, are included. Unknown sports get an honest local-directory fallback, not a guessed club.
+
+## Booking follow-ups
+A booking follow-up reuses the venues already in the signed conversation rather than rendering the discovery answer again. It names one official provider booking or timetable page per venue. Without a verified booking page it uses the provider's own venue page and asks the visitor to contact the venue. It does not use affiliate or aggregator booking URLs, fetch real-time availability, take bookings, or invite another identical reply.

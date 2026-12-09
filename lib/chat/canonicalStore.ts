@@ -1,3 +1,4 @@
+import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
 import { localActivitiesAnswer } from "./localActivities.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { eventVenue, atEventVenue } from "./venueScope.ts";
@@ -1649,6 +1650,8 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (delta.requirements?.contextualBooking)
+    return guidance(bookingSignpost(contextualBooking(state),/\byou\b.*\b(?:book|reserve)\b/i.test(state.question)))!;
   if (delta.requirements?.incompleteWhere) return base([], "clarify", "incomplete-local-question",{recordsReplace:false});
   if (delta.requirements?.trustAside) {
     const trust = trustAnswer(state.question, state);

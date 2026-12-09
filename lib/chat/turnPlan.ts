@@ -1,3 +1,4 @@
+import { shortBookingRequest } from "./bookingPolicy.ts";
 import { applyVenueScope } from "./venueScope.ts";
 import { trustAnswer } from "./localTrust.ts";
 import { extractIntentAndDelta } from "./intent.ts";
@@ -27,6 +28,9 @@ export async function planTurn(
   const whatWhere=question.trim().replace(/\bwhare\b/gi,"where");
   if (/^where (?:can|do|should) (?:i|we)(?:\s+etc)?[?!. ]*$/i.test(whatWhere))
     return {route:"local",delta:{question:whatWhere,operation:"clarify",requirements:{trustAside:true,incompleteWhere:true}},state:{...previous,question:whatWhere}};
+  if (shortBookingRequest(question) &&
+      !(previous.topic==="activities"&&(previous.constraints.localActivities||previous.constraints.sportGuide)))
+    return {route:"local",delta:{question,operation:"clarify",requirements:{trustAside:true,contextualBooking:true}},state:{...previous,question}};
   const delta = applyVenueScope(question,await extractIntentAndDelta(question, previous, messages),previous);
   const state = mergeConversationState(previous, delta);
   const q = question.trim();

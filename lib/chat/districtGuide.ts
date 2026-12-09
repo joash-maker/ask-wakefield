@@ -1,3 +1,4 @@
+import { bookingSignpost, knownBookingVenue, requestsBooking, shortBookingRequest } from "./bookingPolicy.ts";
 import { load } from "cheerio";
 import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
 import { londonCalendar } from "../event-request-policy.js";
@@ -39,7 +40,7 @@ const kinds = [
   ["walking", /\b(?:walking|group walks?)\b/i],
 ] as const;
 const dayRe = /\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|tonight|(?:this |next )?weekend|this week|next week)\b/i;
-type Sport = { kind:string|null, area:string|null, day:string|null, date:string|null, beginner:boolean, time:string|null, minutes:number|null, after:boolean, timeUnclear:boolean, age:number|null, budget:string|null, more:boolean };
+type Sport = { kind:string|null, area:string|null, day:string|null, date:string|null, beginner:boolean, time:string|null, minutes:number|null, after:boolean, timeUnclear:boolean, age:number|null, budget:string|null, more:boolean, booking?:boolean, bookForMe?:boolean };
 const fresh:Sport = {kind:null,area:null,day:null,date:null,beginner:false,time:null,minutes:null,after:false,timeUnclear:false,age:null,budget:null,more:false};
 const follow = /^(?:(?:what|how) about |anything |any others? |in |near |around |on |for |only |actually,? )?/i;
 const titleCase = (s:string) => s[0].toUpperCase() + s.slice(1);
@@ -55,6 +56,7 @@ export function districtGuideDelta(q:string, previous:ConversationState):TurnDel
   if (cultureGuide.test(q)) return {question:q,topic:"guide",operation:"discover",newTopic:true,requirements:{districtGuideMode:"culture"}};
   const prior:Sport|undefined = previous.topic === "activities" ? previous.constraints.sportGuide : undefined;
   const broad = broadSport.test(q);
+  const booking=requestsBooking(q);
   // Keep council services, event queries and established directory handoffs on their own paths.
   if (/^Help me find an activity in |\b(?:coffee|café|cafe|restaurants?|bins?|pharmacy|parking|bus|train|what.s on|festival|concert|weather|swimming lessons?|running club.*suits my ability|independent running club)\b/i.test(q)) return;
   const specific = kinds.find(([,pattern]) => pattern.test(q))?.[0];
@@ -80,8 +82,8 @@ export function districtGuideDelta(q:string, previous:ConversationState):TurnDel
     (dayMatch && scopeText.startsWith(area.toLowerCase()+" ")))));
   const standalone = specific && prior?.kind && specific!==prior.kind && /^(?:find|where can|where is)/i.test(q) && !/there|same|instead/i.test(q);
   const activityRequest = specific && (prior || q.length<26 || /\b(?:where|when|find|play|join|book|near|in wakefield|class(?:es)?|sessions?|courts?)\b/i.test(q));
-  if (!broad && !activityRequest && !(prior && (justRefining || isClockRefinement || asksCost || anyLevel || anyPrice || scoped || more || (/^(?:actually|for|only|what about|how about|in|near)\b/i.test(q) && (dayMatch || area || age || budget))))) return;
-  const plan:Sport = {...(prior && !broad && !standalone ? prior : fresh), more};
+  if (!broad && !activityRequest && !(prior && (shortBookingRequest(q) || justRefining || isClockRefinement || asksCost || anyLevel || anyPrice || scoped || more || (/^(?:actually|for|only|what about|how about|in|near)\b/i.test(q) && (dayMatch || area || age || budget))))) return;
+  const plan:Sport = {...(prior && !broad && !standalone ? prior : fresh), more, booking, bookForMe:/\byou\b.*\b(?:book|reserve)\b/i.test(q)};
   if (specific && !broad) plan.kind=specific;
   if (area) plan.area=area;
   if (explicitDistrict) plan.area=null;
@@ -177,6 +179,7 @@ export async function sportGuide(sport:Sport) {
   const sections = groups.map(group=>({...group, picks:group.picks.filter(([,town,, ,tags])=>
     (!kind || (tags as readonly string[]).includes(kind)) && (!area || town.toLowerCase()===area.toLowerCase()))})).filter(g=>g.picks.length);
   const programme = sections.flatMap(g=>g.picks.map(([title,,url])=>({title,url})));
+  if(sport.booking)return bookingSignpost(programme.map(({title,url})=>knownBookingVenue(title)??{name:title,venueUrl:url}),sport.bookForMe);
   const selected = kind ? (kind==="pilates" || kind==="yoga" ? titleCase(kind) : kind) : "sport and leisure";
   const paths = sections.map(g=> (sections.length>1 ? "**"+g.label+"**\n" : "") + g.picks.map(([name,town,url,note])=>`- [${name}](${url})${town?" · "+town:""}. ${note}`).join("\n"));
   if (date && (kind==="pilates" || kind==="yoga") && (!area || area==="Pontefract") && !budget && age==null && !more) {

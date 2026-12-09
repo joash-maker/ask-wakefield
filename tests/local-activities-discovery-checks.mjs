@@ -71,7 +71,11 @@ try{
  assert.match(clarify.reply,/Knottingley Canoe Club/);
  for(const chip of ['What happens at a first session?','Where can I book?']){
   assert(paddle.followups.includes(chip),JSON.stringify(paddle.followups));
-  const n=await ask(chip,paddle);assert.match(n.reply,/free, term-time indoor pool taster/);if(chip==="Where can I book?")assert.match(n.reply,/book-taster-session/);
+  const n=await ask(chip,paddle);
+  if(chip==="Where can I book?"){
+   assert.match(n.reply,/book-taster-session/);assert.match(n.reply,/I can’t check live availability/);
+   assert.doesNotMatch(n.reply,/What to expect|free, term-time indoor pool taster/);
+  } else assert.match(n.reply,/free, term-time indoor pool taster/);
  }
  const date=await ask('What about Sunday?',paddle);
  assert.match(date.reply,/haven’t checked availability/);

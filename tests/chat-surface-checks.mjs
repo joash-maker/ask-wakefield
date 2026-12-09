@@ -34,7 +34,7 @@ const noSource=async()=>new Response('Unavailable',{status:503});
 for(const record of ACTIVITY_DIRECTORY){const result=await activityDiscovery(record.question,null,noSource);assert(result,record.name);assert(result.sources.some(s=>s.url===record.sourceUrl),record.name);assert(result.reply.includes(record.name));assert.doesNotMatch(result.reply,/aspire\.org\.uk|01924 367|can't find|not able to find|Venturers|Explorers.*17/);checked++;}
 assert.equal(checked,20);
 for(const q of sent.filter(q=>/sports, gyms|local clubs, walking/.test(q)))assert((await activityDiscovery(q,null,noSource)).sources.length>=3);
-for(const q of sent.filter(q=>/local service|official parking|rainy day/.test(q))){const answer=chatNavigation(q);assert(answer,q);assert(answer.sources.length>0,q);assert.doesNotMatch(answer.reply,/two hours free|open daily|10:00|Trinity Walk.*bowling/);}
+for(const q of sent.filter(q=>/Council services|local service|official parking|rainy day/i.test(q))){const answer=chatNavigation(q);assert(answer,q);assert(answer.sources.length>0,q);assert.doesNotMatch(answer.reply,/two hours free|open daily|10:00|Trinity Walk.*bowling/);}
 const late=await activityDiscovery('Find me a running club in Wakefield that suits my ability',null,noSource);
 const refined=await activityDiscovery('Actually, Saturday morning in Castleford',late.state,noSource);
 assert.equal(refined.state.constraints.activitySearch.area,'Castleford');assert.doesNotMatch(refined.reply,/meets.*Saturday|Sunday.*instead/);

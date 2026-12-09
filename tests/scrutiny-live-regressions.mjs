@@ -4,7 +4,7 @@ import {activityDiscovery} from '../lib/activity-discovery.js';
 import {genericEventTitle} from '../lib/events/title-quality.js';
 import {buildCatalogue} from '../lib/events/catalogue.js';
 import {parseEventPage} from '../lib/events/parser.js';
-const menu=chatNavigation('Help me with a Wakefield local service such as bins, parking, transport, council tax, roads, libraries or finding an official source.');assert.equal(menu.state.lastIntent,'navigation.services');assert.match(menu.reply,/What do you need help with/);assert.doesNotMatch(menu.reply,/Library is at/);
+const menu=chatNavigation('Help me with a Wakefield local service such as bins, parking, transport, council tax, roads, libraries or finding an official source.');assert.equal(menu.state.lastIntent,'navigation.services');assert.match(menu.reply,/For help with council services/);assert.deepEqual(menu.sources.map(s=>s.url),['https://www.wakefield.gov.uk/']);
 const question='Help me find an activity in Wakefield. Activity: Music. Age: Under 5. Day: Monday. Cost: Free. Keep these as requirements and verify a match.';
 const initial=await activityDiscovery(question,{});
 for(const q of ['Any more?','Anything else?','Other options?']){const more=await activityDiscovery(q,initial.state);assert.equal(more.verification,'activity-directory-handoff-v1');assert.deepEqual(more.state.constraints.activitySearch.handoff,initial.state.constraints.activitySearch.handoff);assert.match(more.reply,/haven’t verified another session/);assert.doesNotMatch(more.reply,/Moo Music|strongest verified|free session/);}

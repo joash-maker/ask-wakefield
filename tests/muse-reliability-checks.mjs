@@ -65,15 +65,21 @@ const cases=[
  [["Is Ask Wakefield an official council service?","Are you run by the council?","Is this a council service?","Is Ask Wakefield run by Wakefield Council?"],/independent.*not a Wakefield Council service/],
  [["Who made you?","Who runs Ask Wakefield?","Who built this website?"],/Mediahubink Limited/],
  [["Do you save my chats?","What happens to my messages?","Ask Wakefield privacy policy"],/Privacy information/],
- [["Bins","When are my bins collected?","What day is bin collection?","When do I put the bin out?"],/bincollections/],
- [["My bin wasn’t collected","My bins have not been emptied","Missed bin","They didn’t collect my bin"],/report-a-missed-bin-collection/],
- [["Road closures today","Any roadworks in Pontefract?","Is Leeds Road closed today?","Streetworks tomorrow"],/Wednesday 9 December 2026[\s\S]*haven’t verified any live closures[\s\S]*roadworks-closures-and-highway-licensing/],
- [["Pay Council Tax","Can you check my council tax bill?"],/can’t access your account/],
+ [["Bins","When are my bins collected?","What day is bin collection?","When do I put the bin out?",
+   "My bin wasn’t collected","My bins have not been emptied","Missed bin","They didn’t collect my bin",
+   "Road closures today","Any roadworks in Pontefract?","Is Leeds Road closed today?","Streetworks tomorrow",
+   "Pay Council Tax","Can you check my council tax bill?","Where do I get a parking permit?","How do I report a pothole?",
+   "How do I apply for planning permission?","Contact Wakefield Council","Council services","Where can I find Wakefield Council services?","Help me with a Wakefield local service such as bins, parking, transport, council tax, roads, libraries or finding an official source."],
+  /visit \[Wakefield Council\]\(https:\/\/www\.wakefield\.gov\.uk\/\)\.$/],
  [["What about Leeds?","What’s on in Leeds tonight?","In Bradford","Huddersfield"],/outside that area/],
 ];
 for(const [questions,expected] of cases)for(const q of questions){
  const r=await ask(q);
  assert.match(r.reply,expected,q);
+ if (r.reply.startsWith('Ask Wakefield is independent. For help with council services')) {
+   assert.deepEqual(r.sources,[{title:'Wakefield Council',url:'https://www.wakefield.gov.uk/'}],q);
+   assert.doesNotMatch(r.reply,/postcode|address|verified|live|wait until/i,q);
+ }
  assert.equal(r.verification,'trusted-navigation-v1',q);
  assert.deepEqual(r.followups,[],q);
 }
@@ -93,7 +99,10 @@ assert.equal(venue.state.constraints.venueScope,'hepworth');
 const aside=await ask('Is Ask Wakefield an official council service?',venue);
 assert.match(aside.reply,/No\./);
 assert.equal(aside.state.constraints.venueScope,'hepworth');
-const narrowed=await ask("What about Saturday?",aside);
+const civicAside=await ask("My bin wasn’t collected",aside);
+assert.deepEqual(civicAside.sources.map(s=>s.url),['https://www.wakefield.gov.uk/']);
+assert.equal(civicAside.state.constraints.venueScope,'hepworth');
+const narrowed=await ask("What about Saturday?",civicAside);
 assert.match(narrowed.reply,/The Hepworth Wakefield[\s\S]*Official venue listings/);
 assert.doesNotMatch(narrowed.reply,/Beauty and the Beast|Fixture SEND/);
 const wider=await ask("What's on across the whole district this week?",narrowed);
@@ -117,6 +126,11 @@ assert.match(family.reply,/Fixture SEND Family Session/);
 const ages=await ask('Anything or fun activities for kids 4 and 7 years old',family);
 assert.match(ages.reply,/Family Fun at Wakefield Museum[\s\S]*Ages 3\+/);
 assert.deepEqual(ages.state.ages,[4,7]);
+assert(ages.sources.some(s=>s.url===museum));
+const swim=await ask('Help me find the right swimming lesson in Wakefield');
+assert.match(swim.reply,/swimming|Aspire/i);
+assert.notEqual(swim.verification,'trusted-navigation-v1');
+assert(swim.sources.some(s=>s.url.startsWith('https://www.wakefield.gov.uk/') && s.url!=='https://www.wakefield.gov.uk/'));
 const cafeReply=await ask("Where can I get coffee in Pontefract?");
 assert.match(cafeReply.reply,/I’d start with DJ's Cafe\/Patisserie[\s\S]*sister bakery[\s\S]*Cromwells[\s\S]*local roaster RECENT/);
 assert(cafeReply.sources.some(s=>s.url==='https://www.cromwellsofpontefract.com/menu'));
@@ -125,4 +139,4 @@ const activities=readFileSync(new URL('../activities.html',import.meta.url),'utf
 assert.match(activities,/value="sport"/);
 assert.doesNotMatch(activities,/19 Nov, 4|Loading approved community listings/);
 assert.match(readFileSync(new URL('../index.html',import.meta.url),'utf8'),/href="\/activities\?category=sport"[\s\S]{0,160}graphic sport/);
-console.log('Live audit prompts, 26 phrasings, named venue continuity, provider failure, performance clocks, family age and evidence-backed coffee replay passed.');
+console.log('Live audit prompts, council-service paraphrases, named venue continuity, provider failure, performance clocks, family age and evidence-backed coffee replay passed.');

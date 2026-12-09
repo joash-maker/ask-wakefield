@@ -403,9 +403,9 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <img class="seasonal-photo" src="/images/editorial-pontefract.webp" width="960" height="540" loading="lazy" decoding="async" alt="The stone ruins of Pontefract Castle seen from the Barbican Gardens">
       <div class="seasonal-copy">
         <p class="seasonal-area">Pontefract</p>
-        <h3>A castle and a family day out</h3>
-        <p>Start with the castle, then find something nearby that suits the kids and the weather.</p>
-        <button class="seasonal-ask" type="button" data-editorial-ask="What family activities can I do in Pontefract this weekend?">Ask for family ideas <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12 12 4M6 4h6v6"/></svg></button>
+        <h3>A little exploring at the castle</h3>
+        <p>Taking the kids to Pontefract Castle? Start with the official visitor information and directions.</p>
+        <button class="seasonal-ask" type="button" data-editorial-ask="Tell me about visiting Pontefract Castle with children">Ask about visiting <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12 12 4M6 4h6v6"/></svg></button>
       </div>
     </article>
   </div>
@@ -805,7 +805,7 @@ function renderSources(sources, afterEl, isLive) {
 function displayEditorialResults(body, reply) {
   if (body.classList.contains('result-bubble')) return;
   var blocks = reply.split(/\n\n+/);
-  var placeLink = /(?:Branch details|Venue guide|Show on map|Event details|Check tickets):?\s*\[/i;
+  var placeLink = /(?:Branch details|Venue guide|Show on map|Event details|Check tickets)(?:\]\(https:\/\/|:?\s*\[)/i;
   function placeParts(block) {
     var rows = block.split('\n');
     var last = rows[rows.length - 1];

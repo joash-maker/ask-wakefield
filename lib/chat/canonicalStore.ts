@@ -661,6 +661,9 @@ async function events(
       }
       provenance = "weekly-catalogue-v1";
     } else {
+      // The protected preview deliberately skips the production catalogue. Read
+      // the same public venues for a district family weekend, without touching Sheets.
+      const districtFamilyWeekend=s.family && !s.area && !venue && lookupWindow.kind==="weekend";
       const [experience, wx, council, tileyard, supplement, city, museum] = await Promise.all(
         [
           readers.fetchExperienceWakefieldEventsContext(),
@@ -684,7 +687,8 @@ async function events(
             ? readCityVenues(lookupWindow,{sourceIds:[venue.id]})
             : cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true")
               ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
-          s.family && !cityEnabled && !s.area && !venue ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
+          districtFamilyWeekend ? readCityVenues(lookupWindow,{sourceIds:["museums","theatre","nostell"],districtFamily:true}).catch(()=>null) :
+            s.family && !cityEnabled && !s.area && !venue ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
         ],
       );
       raw = [

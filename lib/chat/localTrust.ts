@@ -1,6 +1,6 @@
 import type { ConversationState } from "./types.ts";
 
-import { councilHome, councilSignpost, isCouncilService } from "../council-signpost.js";
+import { councilHome, councilGuidance } from "../council-signpost.js";
 
 const council="0345 8 506 506";
 
@@ -16,7 +16,8 @@ export function trustAnswer(q:string, previous:ConversationState){
   if ((bot && /\b(?:privacy|personal data|save|store|read|keep|retention|messages|chat history)\b/i.test(q)) ||
       /^(?:privacy(?: policy)?|do you (?:save|store|keep|read) (?:my |this )?(?:chat(?:s| history)?|messages|conversation)|what happens to my messages)[?.!]*$/i.test(q))
     return to("There’s no chat-history account. The current conversation can be restored in this browser tab for up to six hours; ‘Start a new chat’ clears it from the tab. Messages may be processed by our AI providers and technical retention can apply. Please don’t share sensitive details. [Privacy information](https://www.askwakefield.co.uk/privacy).",["Ask Wakefield privacy","https://www.askwakefield.co.uk/privacy"]);
-  if (isCouncilService(q)) return to(councilSignpost, ["Wakefield Council",councilHome]);
+  const civic = councilGuidance(q);
+  if (civic) return to(civic.reply, ...civic.links as [string,string][]);
   // Only an explicit destination, not a Leeds–Wakefield journey or a Wakefield
   // event mentioning a team or place outside the district.
   const area=q.match(/^(?:(?:what|how) about |(?:in|near) |(?:what[’']?s on|things to do|places to eat|coffee shops|cafés) (?:in|near) )?(leeds(?: city centre)?|bradford|huddersfield|kirklees|dewsbury|barnsley|sheffield|york|doncaster|halifax)(?: (?:today|tonight|tomorrow|this (?:week|weekend)|next week))?[?.!\s]*$/i)?.[1];

@@ -1273,7 +1273,16 @@ function copyEmbed() {
   }
   document.querySelectorAll('[data-editorial-ask]').forEach(function(button) {
     button.addEventListener('click', function() {
-      inputEl.value = button.dataset.editorialAsk;
+      var suggestion = button.dataset.editorialAsk;
+      var status = document.getElementById('chatActionStatus');
+      if (inputEl.value.trim() && inputEl.value !== suggestion) {
+        status.textContent = 'Your draft is still here. Clear it first to use a suggested question.';
+        status.hidden = false;
+      } else {
+        inputEl.value = suggestion;
+        status.textContent = '';
+        status.hidden = true;
+      }
       document.getElementById('assistant').scrollIntoView({block:'start'});
       inputEl.focus({preventScroll:true});
     });

@@ -217,6 +217,34 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body>
+<style>
+:root{--rhubarb:#94163f;--rhubarb-wash:#f7e8ee;--leaf:#305542;--season-paper:#f8f7f1}
+.editorial-hero{min-height:310px}.editorial-hero .hero-content{padding-top:42px;padding-bottom:40px}.editorial-hero .hero-title em{color:#ffa6c2}
+.new-chat-primary{font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;min-height:44px;padding:6px 11px;color:var(--rhubarb);background:var(--rhubarb-wash);border-color:#e8c4d4}
+.chat-controls>summary.new-chat-btn{display:grid;place-items:center;min-width:44px;min-height:44px}
+.seasonal-section{padding-top:48px}.seasonal-heading{padding-bottom:18px}.seasonal-heading .section-kicker{display:flex;align-items:center;gap:8px;color:var(--rhubarb);margin:0 0 6px}
+.seasonal-heading h2{font:400 clamp(32px,5vw,48px)/1.06 Georgia,serif;letter-spacing:-.03em;margin:0 0 9px}
+.seasonal-heading>p:last-child{color:#4e6055;font-size:15px;line-height:1.5}
+.seasonal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.seasonal-card{display:flex;flex-direction:column;border:1px solid #dfdfd4;border-radius:17px;overflow:hidden;background:var(--season-paper)}
+.seasonal-photo{display:block;width:100%;height:auto;aspect-ratio:2.5;object-fit:cover;background:#e6e9dc}
+.seasonal-copy{padding:18px 21px 20px;display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:8px}
+.seasonal-area{font-size:12px;color:var(--leaf);letter-spacing:.10em;text-transform:uppercase;font-weight:700}
+.seasonal-copy h3{font:400 clamp(24px,3.3vw,33px)/1.1 Georgia,serif;letter-spacing:-.025em}
+.seasonal-copy p:not(.seasonal-area){font-size:14px;line-height:1.5;color:#4e6055;margin-bottom:5px}
+.seasonal-ask{line-height:1.3;font-family:inherit;font-size:13px;font-weight:700;text-align:left;min-height:44px;padding:8px 13px;margin-top:auto;border:1px solid #e1b6c8;border-radius:8px;background:var(--rhubarb-wash);color:var(--rhubarb);cursor:pointer}
+.seasonal-ask:hover{background:#f1d7e1}.seasonal-ask span{margin-left:6px}
+.seasonal-credits{font-size:12px;color:#4d5d55;margin-top:4px;line-height:1.65}.seasonal-credits summary{cursor:pointer;min-height:44px;align-content:center;width:max-content}.seasonal-credits a{color:var(--rhubarb)}
+.seasonal-ask:focus-visible,.new-chat-primary:focus-visible,.seasonal-credits summary:focus-visible{outline:2px solid var(--rhubarb);outline-offset:3px}
+.answer-area{font-size:.83em;font-weight:700;color:var(--leaf);margin:8px 0 4px}
+.answer-list .answer-block{margin:0 0 10px}.answer-list .answer-block:last-child{margin-bottom:0}
+.answer-list .answer-place{border-left:2px solid #d8a4b7;padding:3px 0 4px 10px;margin-bottom:12px}.answer-place h3{font-size:1em;line-height:1.4;margin:0 0 2px}.answer-place p{margin:0}
+.msg-text .chat-inline-link:not(.chat-map-link){display:inline;padding:0;margin:0;border:0;background:none;border-radius:0;text-decoration:underline;text-underline-offset:.17em;line-height:inherit;font-size:inherit}
+.event-actions .chat-inline-link:not(.chat-map-link){display:inline-flex;min-height:44px;padding-right:5px}
+.answer-evidence{margin-top:6px;border-top:1px solid #e7ddd6;padding-top:2px;min-width:0}.answer-evidence summary{cursor:pointer;color:var(--leaf);font-size:12px;min-height:44px;align-content:center}.answer-evidence .source-link{max-width:100%}
+@media(max-width:900px){.editorial-hero{min-height:0}}
+@media(max-width:600px){.editorial-hero .hero-content{padding:12px 15px}.seasonal-section{padding-top:30px}.seasonal-grid{grid-template-columns:1fr;gap:12px}.seasonal-copy{padding:15px 16px}.seasonal-photo{aspect-ratio:2.6}.chat-header-right{gap:6px}.chat-header .chat-status{display:none}.new-chat-primary{min-height:44px;padding:6px 8px;font-size:12px}.chat-brand-sub{font-size:11px}}
+</style>
 <script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('aw-embedded');</script>
 <style>
 .aw-embedded body{padding:0!important;background:#17191c;overflow:hidden}
@@ -255,7 +283,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 </div>
 
 <!-- HERO -->
-<section class="hero">
+<section class="hero editorial-hero">
   <div class="hero-bg"></div>
   <div class="hero-overlay"></div>
   <div class="hero-badge">Not an official council service</div>
@@ -305,10 +333,10 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
         </div>
         <div class="chat-header-right">
           <div class="chat-status" aria-label="Ask Wakefield is online"><span class="status-dot"></span><span>Online</span></div>
+          <button class="new-chat-btn new-chat-primary" type="button" onclick="closeChatControls(); resetChat()">New chat</button>
           <details class="chat-controls" id="chatControls">
             <summary class="new-chat-btn" aria-label="Chat options" title="Chat options">⋯</summary>
             <div class="chat-controls-panel">
-              <button type="button" onclick="closeChatControls(); resetChat()">Start a new chat</button>
               <button type="button" id="copyChatBtn" onclick="closeChatControls(true); copyChatHistory()">Copy conversation</button>
             </div>
           </details>
@@ -348,9 +376,42 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     </div>
     <div class="assistant-links">
       <a href="/submit-event">+ Submit an event</a>
-      <a href="#discover">Browse Discover Wakefield ↓</a>
+      <a href="#seasonal">Browse seasonal ideas ↓</a>
     </div>
   </div>
+</section>
+
+<!-- SEASONAL EDITORIAL -->
+<section class="home-section seasonal-section" id="seasonal" aria-labelledby="seasonal-title">
+  <div class="seasonal-heading">
+    <p class="section-kicker"><img src="/icons/rhubarb-stalk.svg" width="19" height="22" alt=""> The district edit</p>
+    <h2 id="seasonal-title">A little local inspiration.</h2>
+    <p>Two starting points for your next day out. Pick one to get a question ready in the chat.</p>
+  </div>
+  <div class="seasonal-grid">
+    <article class="seasonal-card">
+      <img class="seasonal-photo" src="/images/editorial-wakefield.webp" width="960" height="540" loading="lazy" decoding="async" alt="Wakefield Cathedral above the city centre">
+      <div class="seasonal-copy">
+        <p class="seasonal-area">Wakefield city centre</p>
+        <h3 id="seasonal-city-title">A day in the city</h3>
+        <p id="seasonal-city-copy">Start with markets, exhibitions and what’s on in the heart of Wakefield.</p>
+        <button class="seasonal-ask" type="button" id="seasonal-city-ask" data-editorial-ask="What’s on this weekend in Wakefield city centre?">Ask what’s on <span aria-hidden="true">↗</span></button>
+      </div>
+    </article>
+    <article class="seasonal-card">
+      <img class="seasonal-photo" src="/images/editorial-pontefract.webp" width="960" height="540" loading="lazy" decoding="async" alt="The stone ruins of Pontefract Castle seen from the Barbican Gardens">
+      <div class="seasonal-copy">
+        <p class="seasonal-area">Pontefract</p>
+        <h3>A castle and a family day out</h3>
+        <p>Start with the castle, then find something nearby that suits the kids and the weather.</p>
+        <button class="seasonal-ask" type="button" data-editorial-ask="What family activities can I do in Pontefract this weekend?">Ask for family ideas <span aria-hidden="true">↗</span></button>
+      </div>
+    </article>
+  </div>
+  <details class="seasonal-credits">
+    <summary>Photo credits</summary>
+    <p><a href="https://www.geograph.org.uk/photo/7734568">Wakefield Cathedral</a> by Colin Park and <a href="https://www.geograph.org.uk/photo/8262683">Ruins of Pontefract Castle from the Barbican Gardens</a> by Chris Heaton, via Geograph. Cropped and resized, <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>.</p>
+  </details>
 </section>
 
 <!-- DISCOVER WAKEFIELD -->
@@ -707,6 +768,7 @@ function renderSources(sources, afterEl, isLive) {
     } catch(e) { return value; }
   }
   var seen = new Set(Array.from(afterEl.querySelectorAll('a[href]'), function(a) { return sourceIdentity(a.href); }));
+  var hasInline = seen.size > 0;
   sources = sources.filter(function(source) {
     if (!source || !/^https:\/\//i.test(source.url)) return false;
     var id = sourceIdentity(source.url);
@@ -715,11 +777,10 @@ function renderSources(sources, afterEl, isLive) {
     return true;
   });
   if (!sources.length) return;
-  var wrap = document.createElement('div');
-  wrap.className = 'source-list';
-  var label = document.createElement('div');
-  label.className = 'source-label';
-  label.textContent = isLive ? 'Current sources' : 'Sources';
+  var wrap = document.createElement('details');
+  wrap.className = 'answer-evidence';
+  var label = document.createElement('summary');
+  label.textContent = isLive ? (hasInline ? 'More checked sources' : 'Checked sources') : (hasInline ? 'More sources' : 'Sources');
   wrap.appendChild(label);
   sources.slice(0, 5).forEach(function(source) {
     if (!source || !source.url) return;
@@ -736,7 +797,48 @@ function renderSources(sources, afterEl, isLive) {
     a.appendChild(open);
     wrap.appendChild(a);
   });
-  afterEl.after(wrap);
+  afterEl.insertBefore(wrap, afterEl.querySelector('.msg-actions'));
+}
+
+// Render presentation only; keep the original reply for chat history and state.
+function displayEditorialResults(body, reply) {
+  if (body.classList.contains('result-bubble')) return;
+  var blocks = reply.split(/\n\n+/);
+  var placeLink = /(?:Branch details|Venue guide|Show on map|Event details|Check tickets):?\s*\[/i;
+  function placeParts(block) {
+    var rows = block.split('\n');
+    var last = rows[rows.length - 1];
+    if (rows.length < 3 || !placeLink.test(last)) return null;
+    var group = '';
+    if (rows.length > 3 && /^\*\*.+\*\*$/.test(rows[0]) && /^\*\*.+\*\*$/.test(rows[1])) group = rows.shift().slice(2,-2);
+    var name = rows[0].trim().replace(/^\*\*|\*\*$/g, '');
+    if (!name || /[:.]$/.test(name) || /^[#*-]|https?:|\[/.test(name) || name.length > 120) return null;
+    return [name, rows.slice(1).join('\n'), group];
+  }
+  if (!blocks.some(placeParts)) return;
+  body.classList.add('answer-list');
+  body.textContent = '';
+  blocks.forEach(function(block) {
+    var parts = placeParts(block);
+    var el = document.createElement(parts ? 'article' : 'p');
+    el.className = parts ? 'answer-block answer-place' : 'answer-block';
+    if (parts) {
+      if (parts[2]) {
+        var area = document.createElement('p');
+        area.className = 'answer-area';
+        area.textContent = parts[2];
+        body.appendChild(area);
+      }
+      var title = document.createElement('h3');
+      title.textContent = parts[0];
+      var info = document.createElement('p');
+      info.innerHTML = fmt(parts[1]);
+      el.append(title, info);
+    } else {
+      el.innerHTML = fmt(block);
+    }
+    body.appendChild(el);
+  });
 }
 
 // SEND MESSAGE
@@ -829,6 +931,7 @@ function sendMessage(override) {
       var reply = data.reply;
       bBody.innerHTML = fmt(reply);
       displayCityCards(bBody, reply);
+      displayEditorialResults(bBody, reply);
       if (xhr.status < 200 || xhr.status >= 300) { throw new Error('HTTP ' + xhr.status); }
       chatHistory.push({ role: 'assistant', content: reply });
       if (data && Object.prototype.hasOwnProperty.call(data, 'stateToken')) stateToken = data.stateToken || null;
@@ -1110,9 +1213,9 @@ function messagePlainText(msg) {
   var seen = new Set();
   var parts = [label.textContent.trim() + ':', '\n'];
   plainTextFromNode(body, seen, parts);
-  var sources = sourcesAfterMessage(msg);
+  var sources = msg.querySelector('.answer-evidence') || sourcesAfterMessage(msg);
   if (sources) {
-    parts.push('\n');
+    parts.push('\nSources\n');
     plainTextFromNode(sources, seen, parts);
   }
   return parts.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -1147,6 +1250,34 @@ function copyEmbed() {
     setTimeout(function() { label.textContent = 'Copy embed code'; }, 2000);
   });
 }
+
+// Seasonal cards prepare an editable question, never submit it for the visitor.
+(function() {
+  var city = document.getElementById('seasonal-city-ask');
+  var month = Number(new Intl.DateTimeFormat('en-GB', { month: 'numeric', timeZone: 'Europe/London' }).format(new Date()));
+  if (month >= 11) {
+    document.getElementById('seasonal-city-title').textContent = 'Christmas in Wakefield';
+    document.getElementById('seasonal-city-copy').textContent = 'Markets, panto and festive things to do. Ask what’s coming up before you head out.';
+    city.dataset.editorialAsk = 'What Christmas markets and festive events are on in Wakefield city centre this weekend?';
+    city.firstChild.nodeValue = 'Ask about Christmas ';
+  } else if (month <= 2) {
+    document.getElementById('seasonal-city-title').textContent = month === 2 ? 'Rhubarb season' : 'A winter day in Wakefield';
+    document.getElementById('seasonal-city-copy').textContent = month === 2
+      ? 'Ask what’s happening for rhubarb season in the home of the Rhubarb Triangle.'
+      : 'Find a warm indoor stop or see what’s on in the city centre this weekend.';
+    if (month === 2) {
+      city.dataset.editorialAsk = 'What rhubarb events are coming up in Wakefield?';
+      city.firstChild.nodeValue = 'Ask about rhubarb ';
+    }
+  }
+  document.querySelectorAll('[data-editorial-ask]').forEach(function(button) {
+    button.addEventListener('click', function() {
+      inputEl.value = button.dataset.editorialAsk;
+      document.getElementById('assistant').scrollIntoView({block:'start'});
+      inputEl.focus({preventScroll:true});
+    });
+  });
+})();
 
 // OPEN A PRE-FILLED QUESTION FROM DIRECTORY PAGES
 (function() {
@@ -1279,4 +1410,3 @@ try {
 </script>
 </body>
 </html>
-

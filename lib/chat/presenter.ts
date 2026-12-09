@@ -1,3 +1,4 @@
+import { districtCafeTown } from "./namedMenu.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { foodCentreForBranch, foodCentres } from "./foodLocation.ts";
 import type { VerifiedPayload, CanonicalRecord, ConversationState } from "./types.ts";
@@ -638,9 +639,7 @@ export function renderResponse(payload: VerifiedPayload) {
     const districtGroups = new Map<string, CanonicalRecord[]>();
     if (!state.area && !streets.length && !centres.length && !requestedClock && !ctx.coffeeDiscovery?.nowOnly) {
       for (const record of records) {
-        const town = (record.address || "").match(/\b(Castleford|Pontefract|Ossett|Horbury|Normanton|Featherstone|Knottingley|Hemsworth|South Elmsall|Sandal|Stanley)\b/i)?.[1];
-        const key = town ? town.trim().split(" ").map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(" ")
-          : /\bWF1\s+\d[A-Z]{2}\b/i.test(record.address || "") ? "Wakefield (WF1)" : "Elsewhere in the district";
+        const key = districtCafeTown(record.address,record.postcode,record.fields.locality);
         districtGroups.set(key, [...(districtGroups.get(key) || []), record]);
       }
     }

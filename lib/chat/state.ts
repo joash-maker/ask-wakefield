@@ -125,6 +125,9 @@ export function mergeConversationState(
     s.selectedName = null;
     delete s.constraints.eventFocus;
   }
+  if (!delta.requirements?.namedMenuRequest && (delta.clearSelection || delta.selectedId || delta.selectedName ||
+      (delta.topic==="food" && (areaChanged || ["discover","more","filter"].includes(delta.operation)))))
+    delete s.constraints.namedMenuVenue;
   if (delta.topic) s.topic = delta.topic;
   if (delta.area !== undefined) s.area = delta.area;
   if (delta.dateRange !== undefined) {
@@ -265,6 +268,7 @@ export function commitRetrievedState(
     "outing",
     "coffeeDiscovery",
     "namedLocalPlace",
+    "namedMenuVenue",
     "activitySearch",
     "indoorGuide",
     "indoorArea",

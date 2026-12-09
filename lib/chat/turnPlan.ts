@@ -1,3 +1,4 @@
+import { namedMenuPlan } from "./namedMenu.ts";
 import { shortBookingRequest } from "./bookingPolicy.ts";
 import { applyVenueScope } from "./venueScope.ts";
 import { trustAnswer } from "./localTrust.ts";
@@ -31,6 +32,11 @@ export async function planTurn(
   if (shortBookingRequest(question) &&
       !(previous.topic==="activities"&&(previous.constraints.localActivities||previous.constraints.sportGuide)))
     return {route:"local",delta:{question,operation:"clarify",requirements:{trustAside:true,contextualBooking:true}},state:{...previous,question}};
+  const menu=namedMenuPlan(question,previous);
+  if(menu){
+    const delta:TurnDelta={question,topic:"food",operation:"detail",newTopic:previous.topic!=="food",selectedName:menu.name,...(menu.id?{selectedId:menu.id}:{clearSelection:true}),requirements:{namedMenuRequest:menu}};
+    return {route:"local",delta,state:mergeConversationState(previous,delta)};
+  }
   const delta = applyVenueScope(question,await extractIntentAndDelta(question, previous, messages),previous);
   const state = mergeConversationState(previous, delta);
   const q = question.trim();

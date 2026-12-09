@@ -10,3 +10,6 @@
 
 ## Booking follow-ups
 A booking follow-up reuses the venues already in the signed conversation rather than rendering the discovery answer again. It names one official provider booking or timetable page per venue. Without a verified booking page it uses the provider's own venue page and asks the visitor to contact the venue. It does not use affiliate or aggregator booking URLs, fetch real-time availability, take bookings, or invite another identical reply.
+
+## Named café questions
+Menu and “only coffee?” questions take precedence over a location or shortlist refinement. Verified branch evidence is linked directly; unspecified items are not inferred from generic Places labels. Broad café lists group by postal locality, not by a town mentioned in a road name. District results come first, including local towns and outskirts; a named local area narrows them.

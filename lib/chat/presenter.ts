@@ -1,3 +1,4 @@
+import { foodCentreForBranch, foodCentres } from "./foodLocation.ts";
 import type { VerifiedPayload, CanonicalRecord, ConversationState } from "./types.ts";
 import { dateLabel, formatWeekCards } from "../event-week-window.js";
 import { londonCalendar } from "../event-request-policy.js";
@@ -21,6 +22,7 @@ const mapAction = (name: string, address: string | null | undefined, postcode?: 
   return `[Show on map](https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ", " + withCode).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16))})`;
 };
 const cafeReason = (r: CanonicalRecord) => {
+  if (r.fields.centreReason) return r.fields.centreReason;
   const bothDrinks = r.services?.includes("hot_chocolate") && r.services?.includes("coffee");
   if (bothDrinks) return "Serves hot chocolate and coffee.";
   const reviewed = r.providerIds?.map(id => placeReasons[id]).find(Boolean);
@@ -599,7 +601,9 @@ export function renderResponse(payload: VerifiedPayload) {
       `\n\n[Branch opening hours](${r.sourceUrl}) · [Hot chocolate menu](${r.fields.menuSourceUrl})`;
   } else if (mode === "place-list") {
     const streets = Array.isArray(ctx.coffeeStreets) ? ctx.coffeeStreets : [];
-    const scope = streets.length ? streets.join(" and ") : state.area || "the Wakefield district";
+    const centres = foodCentres(ctx.scopedCentres);
+    const scope = centres.length ? centres.join(" and ") :
+      streets.length ? streets.join(" and ") : state.area || "the Wakefield district";
     const relation = streets.length ? "on" : / station$/i.test(scope) ? "near" : "in";
     const time = ctx.placeTime;
     const timeDay = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][time?.day];
@@ -607,21 +611,22 @@ export function renderResponse(payload: VerifiedPayload) {
       ? `${clockLabel(time.hour * 60 + (time.minute || 0))} on ${timeDay}`
       : "";
     const timeNote = requestedClock && (time.mode === "after" ? `, with hours extending past ${requestedClock}` : `, listed open at ${requestedClock}`);
+    const renderCafe = (r: CanonicalRecord) => [
+      `**${r.title}**${r.address ? "\n" + r.address : ""}`,
+      cafeReason(r),
+      state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
+      [r.sourceUrl && `[Branch details](${r.sourceUrl})`,
+        mapAction(r.title, r.address, r.postcode)].filter(Boolean).join(" · "),
+    ].filter(Boolean).join("\n");
+    const cards = centres.length > 1
+      ? centres.map(centre => {
+          const here = records.filter(r => foodCentreForBranch(r.title,r.address || "") === centre);
+          return `**${centre}**\n` +
+            (here.length ? here.map(renderCafe).join("\n\n") : "I couldn’t verify a matching branch in this centre.");
+        }).join("\n\n")
+      : records.map(renderCafe).join("\n\n");
     reply = records.length
-      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` +
-        records
-          .map(
-            (r) => [
-              `**${r.title}**${r.address ? "\n" + r.address : ""}`,
-              cafeReason(r),
-              state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
-              [
-                r.sourceUrl && `[Branch details](${r.sourceUrl})`,
-                mapAction(r.title, r.address, r.postcode),
-              ].filter(Boolean).join(" · "),
-            ].filter(Boolean).join("\n"),
-          )
-          .join("\n\n")
+      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
       : ctx.strict
         ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
         : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
@@ -638,9 +643,11 @@ export function renderResponse(payload: VerifiedPayload) {
         (state.constraints.indoorArea === "Wakefield city centre"
           ? " from Wakefield One or Merchant Gate."
           : ".");
-    if (ctx.streetFallback && records.length)
+    if ((ctx.streetFallback || ctx.centreFallback) && records.length)
       reply += "\n\nThese listings don’t confirm opening hours.";
-    question = !records.length && streets.length
+    question = !records.length && centres.length
+      ? "Would you like me to check nearby streets?"
+      : !records.length && streets.length
       ? "Would you like me to check nearby streets?"
       : time
         ? (state.area ? "Would you like me to try a wider area?" : "")

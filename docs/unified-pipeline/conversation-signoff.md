@@ -13,3 +13,5 @@ Use the event catalogue first when configured. Use a bounded first-party museum 
 - Weekly listings to a precise day, theatre sessions and a parking follow-up with the chosen show retained.
 - Existing catalogue use without live webpage/model calls, blocked entries, composer truth checks and unverified-source labelling.
 - Preview is read-only. Verify the exact candidate at phone width and confirm before promoting. Run npm run typecheck and npm test.
+
+For café follow-ups, streets and shopping centres are distinct location scopes. “Trinity and the Ridings” binds both centres before retrieval; it does not expand to the district. A generic Wakefield confirmation keeps those centres, while an explicit city-centre request clears the centre filter. Membership must come from a centre address or an exact first-party branch name and postcode, never from proximity alone.

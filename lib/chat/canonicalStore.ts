@@ -34,7 +34,7 @@ import {
 import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { PLACES } from "../askwakefield-places-data.js";
-import { foodStreets, onFoodStreet } from "./foodLocation.ts";
+import { foodStreets, onFoodStreet, foodCentres, foodCentreAt, foodCentreForBranch, foodBranchName, reviewedCentreCafes } from "./foodLocation.ts";
 import { placeReasons, selectedLocalPlace } from "./entityIdentity.ts";
 import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
@@ -1354,6 +1354,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   const needs = s.needs.length ? s.needs : ["coffee"];
   const requested = s.placeTime;
   const coffeeStreets = foodStreets(s.constraints.coffeeStreets);
+  const scopedCentres = s.area === "Wakefield city centre" ? foodCentres(s.constraints.coffeeCentres) : [];
   const coffeeLocation = s.area && s.area === s.constraints.coffeeLocation ? s.area : null;
   const timing =
     requested?.mode === "now"
@@ -1373,7 +1374,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation },
+    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1443,15 +1444,37 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     records = [...seen.values()];
     streetFallback = records.length > 0;
   }
+  let centreFallback = false;
+  if (scopedCentres.length && !strict && !requested && !context?.constraint &&
+      !s.timeWindow && !s.weekday && s.operation !== "hours" && !s.restrictions.length &&
+      !/\b(?:open|closed|hours|today|tomorrow|tonight|weekend)\b/i.test(s.question)) {
+    const identity = (v: any) =>
+      foodCentreForBranch(v.name || v.title,v.address || "") + "|" + foodBranchName(v.name || v.title);
+    const existing = new Set(records.map(identity));
+    const closed = new Set((context?.closedPlaces || []).map(identity));
+    for (const p of reviewedCentreCafes) {
+      const centre = foodCentreAt(p.address);
+      const available = p.servesFood ? ["coffee","food"] : ["coffee"];
+      if (!centre || !scopedCentres.includes(centre) || !needs.every(n=>available.includes(n)) ||
+          existing.has(identity(p)) || closed.has(identity(p))) continue;
+      records.push(canonicalise({...p,title:p.name,sourceUrl:p.source,
+        centreReason:p.reason,openingHours:null,services:available}, "place"));
+      centreFallback = true;
+    }
+  }
   if (s.operation === "more")
     records = records.filter(
       (r: any) => !s.constraints.coffeeDiscovery?.shownIds?.includes(r.id),
     );
   if (s.operation === "hours" && s.viewIds.length)
     records = records.filter((r: any) => s.viewIds.includes(r.id));
-  records = records.slice(0, 5);
+  if (scopedCentres.length) {
+    const perCentre = scopedCentres.length === 1 ? 5 : 2;
+    records = scopedCentres.flatMap(centre =>
+      records.filter((r: CanonicalRecord) => foodCentreForBranch(r.title,r.address || "") === centre).slice(0, perCentre));
+  } else records = records.slice(0, 5);
   if (
-    !strict && !records.length && !coffeeStreets.length && !coffeeLocation &&
+    !strict && !records.length && !coffeeStreets.length && !scopedCentres.length && !coffeeLocation &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {
@@ -1472,6 +1495,8 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   return base(records, "place-list", "coffee-discovery-v1", {
     strict,
     coffeeStreets,
+    scopedCentres,
+    centreFallback,
     streetFallback,
     placeTime: requested,
     coffeeDiscovery: {

@@ -139,13 +139,15 @@ export async function extractIntentAndDelta(
   if (foodLocation) return {
     ...delta,
     topic: "food",
-    operation: foodLocation.askStation ? "clarify" : "filter",
+    operation: foodLocation.askStation ? "clarify" : foodLocation.more ? "more" : "filter",
+    newTopic: previous.topic !== "general" && previous.topic !== "food",
     reference: true,
     clearSelection: true,
     area: foodLocation.area,
     requirements: {
       ...delta.requirements,
       coffeeStreets: foodLocation.streets || [],
+      coffeeCentres: foodLocation.centres || [],
       coffeeLocation: foodLocation.station || foodLocation.locality ? foodLocation.area : null,
       pendingStation: Boolean(foodLocation.askStation),
     },
@@ -498,13 +500,13 @@ export async function extractIntentAndDelta(
     if (streets.length) {
       delta.area = "Wakefield city centre";
       delta.clearSelection = !delta.selectedId;
-      delta.requirements = {...delta.requirements, coffeeStreets: streets};
+      delta.requirements = {...delta.requirements, coffeeStreets: streets, coffeeCentres: []};
     } else if (
       delta.area !== undefined ||
       (delta.operation === "more" && /\bin the whole[?!. ]*$/i.test(q))
     ) {
       if (/\bin the whole[?!. ]*$/i.test(q)) delta.area = null;
-      delta.requirements = {...delta.requirements, coffeeStreets: []};
+      delta.requirements = {...delta.requirements, coffeeStreets: [], coffeeCentres: []};
     }
   }
   if (

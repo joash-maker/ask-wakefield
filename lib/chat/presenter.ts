@@ -1,3 +1,4 @@
+import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { foodCentreForBranch, foodCentres } from "./foodLocation.ts";
 import type { VerifiedPayload, CanonicalRecord, ConversationState } from "./types.ts";
 import { dateLabel, formatWeekCards } from "../event-week-window.js";
@@ -190,7 +191,7 @@ export function renderResponse(payload: VerifiedPayload) {
       "Which dates would you like to plan for? School half-term dates vary. Tell me the dates and the children’s ages so I can check local events.";
   } else if (mode === "guidance" && records[0]) {
     reply = guidanceText(records[0]);
-    question = retrieval.provenance.startsWith("district-") ? "" : "Would you like help with the next step?";
+    question = (retrieval.provenance.startsWith("district-") || retrieval.provenance === "trusted-navigation-v1") ? "" : "Would you like help with the next step?";
   } else if (mode === "event-list") {
     reply = state.dateRange
       ? formatWeekCards(
@@ -323,6 +324,17 @@ export function renderResponse(payload: VerifiedPayload) {
           ? "Would you like a closer look at one of these events?"
           : "Would you like to try another date or type of activity?"
         : "Is there a particular day or type of event you’re after?";
+    if (ctx.scopedVenue && !ctx.unsupported) {
+      const {name,url}=ctx.scopedVenue;
+      const day=state.weekday ? dayInRange(state) : state.dateRange?.kind==="day" ? state.dateRange.start : null;
+      const when=day ? " on "+dateLabel(day) : " in that date range";
+      reply=records.length || running.length
+        ? "**"+name+"**\n\n"+reply
+        : "I couldn’t verify any matching listings at "+name+when+". I haven’t broadened the search to other venues.";
+      reply+="\n\n[Official venue listings]("+url+")";
+      sources.push({title:name+" official listings",url});
+      question="";
+    }
   } else if (mode === "family-places") {
     const guide = familyPlaceGuide(state);
     reply = guide.reply;
@@ -611,13 +623,18 @@ export function renderResponse(payload: VerifiedPayload) {
       ? `${clockLabel(time.hour * 60 + (time.minute || 0))} on ${timeDay}`
       : "";
     const timeNote = requestedClock && (time.mode === "after" ? `, with hours extending past ${requestedClock}` : `, listed open at ${requestedClock}`);
-    const renderCafe = (r: CanonicalRecord) => [
-      `**${r.title}**${r.address ? "\n" + r.address : ""}`,
-      cafeReason(r),
-      state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
-      [r.sourceUrl && `[Branch details](${r.sourceUrl})`,
-        mapAction(r.title, r.address, r.postcode)].filter(Boolean).join(" · "),
-    ].filter(Boolean).join("\n");
+    const top = ctx.pontefractShortlist && state.operation!=="more" && records.find(pontefractCoffeeEvidence);
+    const renderCafe = (r: CanonicalRecord) => {
+      const reviewed = ctx.pontefractShortlist ? pontefractCoffeeEvidence(r) : null;
+      if (reviewed) sources.push({title:r.title+" venue information",url:reviewed.url});
+      return [
+        `**${r.id===top?.id ? "I’d start with " : ""}${r.title}**${r.address ? "\n" + r.address : ""}`,
+        reviewed ? reviewed.reason+" [Venue information]("+reviewed.url+")" : cafeReason(r),
+        state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
+        [r.sourceUrl && `[Branch details](${r.sourceUrl})`,
+          mapAction(r.title, r.address, r.postcode)].filter(Boolean).join(" · "),
+      ].filter(Boolean).join("\n");
+    };
     const districtGroups = new Map<string, CanonicalRecord[]>();
     if (!state.area && !streets.length && !centres.length && !requestedClock && !ctx.coffeeDiscovery?.nowOnly) {
       for (const record of records) {
@@ -761,6 +778,9 @@ export function renderResponse(payload: VerifiedPayload) {
       reply +=
         " These branches list dine-in service. I haven’t checked whether a table is free.";
     question = "Would you like to adjust the time or look for another option?";
+  } else if (mode === "clarify") {
+    reply = "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
+    sources.push({title:"Wakefield Council",url:"https://www.wakefield.gov.uk/"});
   } else {
     reply =
       state.topic === "events"
@@ -802,7 +822,9 @@ export function renderResponse(payload: VerifiedPayload) {
   text = text.trim();
   reply = text.replace(/\uE000(\d+)\uE001/g, (_, i) => links[+i]);
   if (question) reply += (reply ? "\n\n" : "") + question;
-  const followups = retrieval.provenance === "district-sport-guide-v1" && !state.constraints.sportGuide?.kind && !state.area
+  const followups = mode === "clarify"
+    ? ["What’s on this week in Wakefield?", "Where can I get coffee in Wakefield?", "When are my bins collected?"]
+    : retrieval.provenance === "district-sport-guide-v1" && !state.constraints.sportGuide?.kind && !state.area
     ? ["Pilates in Pontefract", "Where can I play padel?", "Find a running club"]
     : retrieval.provenance === "district-food-guide-v1"
       ? ["Coffee in Wakefield city centre", "Coffee in Ossett"]

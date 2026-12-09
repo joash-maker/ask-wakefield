@@ -1,3 +1,6 @@
+import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
+import { eventVenue, atEventVenue } from "./venueScope.ts";
+import { trustAnswer } from "./localTrust.ts";
 import { foodAndCultureGuide, sportGuide } from "./districtGuide.ts";
 import {
   canonicalise,
@@ -573,18 +576,20 @@ async function events(
         ? "half-term-dates-needed"
         : "no-prior-list",
     );
+  const venue=eventVenue(s.constraints.venueScope);
   const cityPreview = isCityGuidePreview();
   // A particular district day still includes city-centre venues. Only
   // explicitly selected outlying towns should skip these venue checks.
   const datedDistrict = !s.area && (window.kind === "day" || Boolean(s.weekday));
   const cityEnabled=(s.area==="Wakefield city centre" || datedDistrict)&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
     (process.env.VERCEL_ENV==="production"&&process.env.AW_CITY_VENUES!=="false"));
-  const specificCityDay=cityEnabled&&s.weekday?weekdayInWindow(s.weekday,window):null;
+  const specificCityDay=(cityEnabled||venue)&&s.weekday?weekdayInWindow(s.weekday,window):null;
   const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
   // Recheck a newly requested day against the full venue listings, not the
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
     !specificCityDay &&
+    !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
@@ -596,7 +601,7 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family});
+    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
@@ -611,10 +616,18 @@ async function events(
             normal(c.title) === normal(title) && c.occurrenceDates?.length,
         );
       const review = !Array.isArray(catalogueResult) ? catalogueResult : null;
-      const museumGap = s.family && !cityEnabled && !s.area && review && !review.museumCoverage &&
-        !catalogue.some((c: any) => c.familyVerified && (!s.freeOnly || c.priceStatus === "free") &&
-          (!s.paidOnly || ["paid", "variable"].includes(c.priceStatus)) &&
-          s.ages.every(a => (c.minAge == null || a >= c.minAge) && (c.maxAge == null || a <= c.maxAge)));
+      // A covered source may still omit a particular family session. Only
+      // supplement where the exact venue's ordinary family session is absent.
+      const museumGap = s.family && !cityEnabled && !s.area && !venue && review &&
+        (!review.museumCoverage || s.ages.length > 0) &&
+        !catalogue.some((c: any) => c.familyVerified &&
+          (!s.ages.length || ((c.minAge != null || c.maxAge != null) &&
+            s.ages.every(age=>(c.minAge==null || age>=c.minAge) && (c.maxAge==null || age<=c.maxAge)))) &&
+          (!s.freeOnly || c.priceStatus === "free") &&
+          (!s.paidOnly || ["paid", "variable"].includes(c.priceStatus)));
+      const scopedLive = venue && ["hepworth","ysp","wx","theatre","nostell"].includes(venue.id) ? [venue.id] : [];
+      const theatreToday = !venue && !s.family && !cityEnabled && lookupWindow.from===londonCalendar().today &&
+        catalogue.some((c:any)=>c.parser==="theatre-session" && c.startDate===lookupWindow.today);
       const [council, tileyard, city] = await Promise.all([
         wanted("Wakefield Christmas Market")
           ? fetchCouncilSeasonalContext().catch(() => null)
@@ -627,7 +640,9 @@ async function events(
               )
               .catch(() => null)
           : null,
-        cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) :
+        scopedLive.length ? readCityVenues(lookupWindow,{sourceIds:scopedLive}) :
+          cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) :
+          theatreToday ? readCityVenues(lookupWindow,{sourceIds:["theatre"]}) :
           museumGap ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
       ]);
       const reviewed = [
@@ -665,8 +680,11 @@ async function events(
             sunday: londonCalendar().sunday,
             today: londonCalendar().today,
           }),
-          cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true") ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
-          s.family && !cityEnabled && !s.area ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
+          venue && ["hepworth","ysp","wx","theatre","nostell"].includes(venue.id)
+            ? readCityVenues(lookupWindow,{sourceIds:[venue.id]})
+            : cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true")
+              ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
+          s.family && !cityEnabled && !s.area && !venue ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
         ],
       );
       raw = [
@@ -686,8 +704,12 @@ async function events(
   }
   // Narrow to the city before the shortlist is capped, so district events
   // cannot crowd city ones out of it.
-  if (s.area === "Wakefield city centre")
-    raw = raw.filter(eventInWakefieldCity);
+  if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
+  if (s.area === "Wakefield city centre") raw = raw.filter(eventInWakefieldCity);
+  // A timed performance that has already started isn't an upcoming pick.
+  const todayLondon=londonCalendar().today, nowLondon=londonClock();
+  raw=raw.filter(r=>!(r.parser==="theatre-session" && r.startDate===todayLondon &&
+    (r.startTime || r.start) && (r.startTime || r.start)<=nowLondon));
   raw = (reconcileWeekCards as any)(raw, lookupWindow);
   // Keep what was asked for inside the ten-card limit. Markets are the
   // seasonal draw, so a general look at a day or week keeps them too.
@@ -721,7 +743,7 @@ async function events(
     if (there.length) selected = there;
     else if (selected.length) otherArea = s.area;
   }
-  if (/\bat\b/i.test(s.question)) {
+  if (!venue && /\bat\b/i.test(s.question)) {
     const asked = normal(s.question);
     const atVenue = selected.filter((r) => {
       const name = normal(r.venue || "")
@@ -876,7 +898,8 @@ async function events(
         cityCoveragePartial,
         datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
-        familyVisitIdeas,
+        familyVisitIdeas:familyVisitIdeas && !venue,
+        scopedVenue:venue ? {name:venue.name,url:venue.url} : null,
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(
@@ -1469,6 +1492,13 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     );
   if (s.operation === "hours" && s.viewIds.length)
     records = records.filter((r: any) => s.viewIds.includes(r.id));
+  const isPontefractShortlist = s.area === "Pontefract" && (!coffeeLocation || coffeeLocation === "Pontefract") && !coffeeStreets.length &&
+    !scopedCentres.length && !strict && !requested && !s.weekday && !s.timeWindow &&
+    !s.restrictions.length && needs.length===1 && needs[0]==="coffee" && s.operation!=="hours";
+  if (isPontefractShortlist && records.some(pontefractCoffeeEvidence)) {
+    records = [...records].sort((a:CanonicalRecord,b:CanonicalRecord)=>
+      (pontefractCoffeeEvidence(a)?.rank ?? 100)-(pontefractCoffeeEvidence(b)?.rank ?? 100)).slice(0,3);
+  }
   if (scopedCentres.length) {
     const perCentre = scopedCentres.length === 1 ? 5 : 2;
     records = scopedCentres.flatMap(centre =>
@@ -1500,6 +1530,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     centreFallback,
     streetFallback,
     placeTime: requested,
+    pontefractShortlist: isPontefractShortlist,
     coffeeDiscovery: {
       area: s.area,
       hotChocolate: needs.includes("hot_chocolate"),
@@ -1612,6 +1643,10 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (delta.requirements?.trustAside) {
+    const trust = trustAnswer(state.question, state);
+    if (trust) return guidance(trust)!;
+  }
   if (state.operation === "clarify" && /heading to/i.test(state.question))
     return base([], "destination", "incomplete-destination", {
       recordsReplace: false,

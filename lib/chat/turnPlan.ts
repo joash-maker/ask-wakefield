@@ -1,3 +1,5 @@
+import { applyVenueScope } from "./venueScope.ts";
+import { trustAnswer } from "./localTrust.ts";
 import { extractIntentAndDelta } from "./intent.ts";
 import { mergeConversationState } from "./state.ts";
 import { requirementAnswer } from "../chat-requirements.js";
@@ -18,7 +20,11 @@ export async function planTurn(
 ): Promise<TurnPlan> {
   if (/\b(?:kill myself|end my life|going to hurt myself|thinking (?:of|about) (?:harming|hurting) myself|feeling suicidal)\b/i.test(question))
     return {route:"urgent", delta:{question,operation:"clarify"}, state:previous};
-  const delta = await extractIntentAndDelta(question, previous, messages);
+  // The verified reference response does not replace the visitor’s event or
+  // food search. A brief civic question can be an aside in the same chat.
+  if (trustAnswer(question.trim(),previous))
+    return {route:"local",delta:{question,operation:"clarify",requirements:{trustAside:true}},state:{...previous,question}};
+  const delta = applyVenueScope(question,await extractIntentAndDelta(question, previous, messages),previous);
   const state = mergeConversationState(previous, delta);
   const q = question.trim();
   const aside = /^(?:what should (?:i|we) (?:wear|pack|bring)|can you help me invite|thanks,? anything else i should pack|what is \d+ [x×+*-] \d+)\b/i.test(q);

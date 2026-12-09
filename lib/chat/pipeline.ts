@@ -81,6 +81,6 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     (id) => !retrieval.context?.suggestionIds?.includes(id),
   );
   const all = retrieval.context?.allRecords || retrieval.records;
-  const next = commitRetrievedState(state, all, visibleIds, retrieval.context);
+  const next = delta.requirements?.trustAside ? prev : commitRetrievedState(state, all, visibleIds, retrieval.context);
   return { ...response, state: next };
 }

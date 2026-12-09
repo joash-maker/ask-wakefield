@@ -39,6 +39,55 @@
 
 @media(max-width:768px){input:not([type="checkbox"]):not([type="hidden"]),select,textarea{font-size:16px}}
 @media(max-width:768px){.filters .field select,.filters .field input{font-size:16px}.field label{font-size:12px}.verified{font-size:10px}.summary{font-size:14px}.source,.ask{min-height:44px;align-items:center}.intro{line-height:1.6;margin-bottom:20px}}
+
+/* Ask Wakefield visual language, shared with the homepage. */
+:root{--red:#94163f;--red-lt:#ffa6c2;--ink:#202626;--dim:#4e6055;--line:#dce2dc;--paper:#f7f8f3;--soft:#f8f7f1;--leaf:#305542;--rhubarb-wash:#f7e8ee}
+body{font-family:Arial,Helvetica,sans-serif}
+.wrap{max-width:1176px;width:calc(100% - 64px)}
+.site-nav{position:sticky;top:0;z-index:20;background:rgba(247,248,243,.97);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:1240px;margin:auto;padding:17px 32px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.wordmark{text-decoration:none;font-size:22px;font-weight:800;letter-spacing:-1px;white-space:nowrap;color:#202626}
+.wordmark span{color:#b9144c}
+.nav-links{display:flex;align-items:center;gap:28px}.nav-links a{text-decoration:none;font-size:13px;font-weight:600}
+.nav-links a:hover,.nav-links a[aria-current=page]{color:var(--red)}
+.nav-links .nav-ask{background:var(--ink);color:#fff;padding:10px 19px;border-radius:30px}
+.skip-filters{position:fixed;left:12px;top:8px;z-index:30;transform:translateY(-200%);background:#fff;padding:10px}
+.skip-filters:focus{transform:none}
+:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.hero{padding:37px 0 24px;background:linear-gradient(115deg,#f7e8ee90,var(--paper) 64%)}
+h1,.results-bar h2,.card h3,.empty h3,.directory-cta h3{font-family:Georgia,serif;font-weight:400}
+h1{font-size:clamp(37px,4.4vw,56px);line-height:1.06;letter-spacing:-.03em}
+.eyebrow,.category,.verified,.field label,.mono,.count,.btn,.source,.ask{font-family:Arial,Helvetica,sans-serif}
+.eyebrow,.category{font-weight:700;letter-spacing:.11em}
+.eyebrow{font-size:12px;margin-bottom:9px}
+.hero p{font-size:16px;line-height:1.52;margin-top:10px}
+.filters-wrap{padding:17px 0;scroll-margin-top:76px}
+.filters{gap:11px}
+.field label{font-size:12px;font-weight:700;letter-spacing:.02em;text-transform:none;margin:0 0 5px}
+.field select,.field input{font-family:Arial,Helvetica,sans-serif;background:#fffdf9;border-radius:8px;border-color:#adb9ae}
+.field input::placeholder{color:#657368;opacity:1}
+.main{padding-top:29px}
+.results-bar h2{font-size:clamp(29px,4vw,40px);line-height:1.12}
+.results-bar{margin-bottom:10px}
+.intro{font-size:14px;line-height:1.6;color:var(--dim);margin:0 0 19px;max-width:800px}
+.card,.directory-cta,.empty{border-radius:15px}
+.card:hover{border-color:#d9a5b8}
+.card h3{font-size:27px}.card .verified{color:#526458}
+.directory-cta{background:linear-gradient(135deg,#f7e8ee8c,#fff)}
+.btn,.ask{min-height:44px;border-radius:30px;text-transform:none;font-size:13px;font-weight:700;letter-spacing:0}
+.btn.primary{background:var(--red);border-color:var(--red)}
+.source{min-height:44px;font-size:13px;letter-spacing:0;text-transform:none;border:0;text-decoration:underline;text-underline-offset:.17em}
+@media(max-width:900px){.nav-links{gap:18px}.nav-contribute{display:none}}
+@media(max-width:600px){
+ .wrap{width:calc(100% - 32px)}.nav-inner{padding:7px 16px;gap:8px}.wordmark{font-size:20px}
+ .nav-links>a:not(.nav-ask){display:none}.nav-links .nav-ask{min-height:44px;display:grid;place-items:center;padding:8px 14px;font-size:12px}
+ .hero{padding:19px 0 17px}.hero p{font-size:14px;margin-top:8px}.eyebrow{font-size:10px;letter-spacing:.1em}
+ h1{font-size:clamp(31px,8.7vw,38px)}
+ .filters-wrap{padding:12px 0}.filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .field{min-width:0}.field:first-child{grid-column:1/-1}.field select,.field input{padding:0 8px}
+ .main{padding-top:22px}.verified{font-size:10px}.card{padding:17px}.card h3{font-size:23px}
+ .results-bar{gap:5px}.intro{margin-bottom:15px}
+}
 </style>
 
 <!-- Vercel Web Analytics -->
@@ -58,23 +107,28 @@
 <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <div class="wrap topbar-in">
-      <a class="brand" href="/"><span class="brand-main">Ask <em>Wakefield</em></span><span class="brand-sub">Independent local assistant</span></a>
-      <div class="top-actions"><a class="btn" href="/#discover">Discover</a><a class="btn primary" href="/?ask=Help%20me%20find%20an%20activity%20in%20Wakefield#assistant">Ask Wakefield</a></div>
+  <a class="skip-filters" href="#activity-filters">Skip to activity filters</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <div class="nav-inner">
+      <a class="wordmark" href="/" aria-label="Ask Wakefield home">ask<span>wakefield</span><span aria-hidden="true">.</span></a>
+      <div class="nav-links">
+        <a href="/#discover">Explore the district</a>
+        <a href="/activities" aria-current="page">Clubs &amp; activities</a>
+        <a href="/submit-listing" class="nav-contribute">Get listed</a>
+        <a class="nav-ask" href="/#assistant">Ask a question</a>
+      </div>
     </div>
-  </div>
+  </nav>
 
   <header class="hero">
     <div class="wrap">
       <div class="eyebrow">Activities · clubs · sport · community</div>
       <h1>Find something to do in Wakefield.</h1>
-      <p>Start with source-linked local options for children, adults and families. Filter by activity, age, area, day and cost, then follow the provider's own source for the latest availability. Listed schedules, eligibility and prices need reconfirming before you travel.</p>
-      <div class="hero-note"><span>Starter directory</span><span>Sources reviewed 19 Nov 2026</span><span>More listings coming</span></div>
+      <p>Find clubs, sport and family activities across the Wakefield district. Use the filters to find what suits you.</p>
     </div>
   </header>
 
-  <section class="filters-wrap" aria-label="Activity filters">
+  <section class="filters-wrap" id="activity-filters" aria-label="Activity filters">
     <div class="wrap filters">
       <div class="field"><label for="area">Area or postcode</label><input id="area" type="search" placeholder="e.g. WF2, Thornes, Wakefield" /></div>
       <div class="field"><label for="category">Activity</label><select id="category"><option value="all">All activities</option><option value="sport">Sports &amp; fitness</option><option value="after-school">After-school & kids</option><option value="performing-arts">Drama & performing arts</option><option value="dance">Dance</option><option value="coding">Coding & STEM</option><option value="martial-arts">Martial arts</option><option value="scouts">Scouts & youth groups</option><option value="tutoring">Tutoring</option><option value="music">Music</option><option value="swimming">Swimming</option><option value="running">Running & athletics</option><option value="walking">Walking & hiking</option><option value="padel">Padel</option><option value="cricket">Cricket</option><option value="football">Football</option><option value="fitness">Gym & fitness</option><option value="community">Community & parents</option></select></div>

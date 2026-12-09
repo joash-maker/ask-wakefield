@@ -11,10 +11,13 @@ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 // Execute every actual starter onclick from the shipped HTML.
 const sent=[];const context={sendMsg:q=>sent.push(q),askFromDiscover:q=>sent.push(q)};vm.createContext(context);
 const onclicks=[...html.matchAll(/onclick="((?:sendMsg|askFromDiscover)\([^"]+\))"/g)].map(m=>m[1]);
-assert.equal(onclicks.length,12);
+assert.equal(onclicks.length,11);
 for(const js of onclicks)vm.runInContext(js,context);
-assert.equal(sent.length,12);assert.equal(new Set(sent).size,12);assert(sent.every(q=>typeof q==='string'&&q.length>10));
+assert.equal(sent.length,11);assert.equal(new Set(sent).size,11);assert(sent.every(q=>typeof q==='string'&&q.length>10));
 assert(sent.some(q=>/rainy day with children/.test(q)));
+assert.match(html,/<a class="discover-card" href="https:\/\/www\.wakefield\.gov\.uk\/">[\s\S]*?Visit Wakefield Council[\s\S]*?<\/a>/);
+assert(!sent.includes('Where can I find Wakefield Council services?'));
+assert.doesNotMatch(html.match(/<footer\b[\s\S]*?<\/footer>/)[0],/href="\/admin\//);
 assert(isLeisureDiscovery(sent.find(q=>/low-cost/.test(q))));
 // Real fallback-pill callback: success, HTTP errors, reset race, malformed data.
 const method=html.slice(html.indexOf('function getFollowups('),html.indexOf('// RESET CHAT'));
@@ -39,7 +42,7 @@ const late=await activityDiscovery('Find me a running club in Wakefield that sui
 const refined=await activityDiscovery('Actually, Saturday morning in Castleford',late.state,noSource);
 assert.equal(refined.state.constraints.activitySearch.area,'Castleford');assert.doesNotMatch(refined.reply,/meets.*Saturday|Sunday.*instead/);
 assert.equal(await activityDiscovery('Find an independent running club on Saturday morning',null,noSource),null,'Do not bypass existing timed verification');
-console.log('Chat surface checks passed: all 12 starter handlers, all 20 directory Ask references, deterministic follow-up families, malformed requests, fallback callback, reset race, local-service/indoor source links and activity constraints.');
+console.log('Chat surface checks passed: all 11 starter handlers and direct council link, all 20 directory Ask references, deterministic follow-up families, malformed requests, fallback callback, reset race, local-service/indoor source links and activity constraints.');
 
 assert.equal(await activityDiscovery('What is the weather tomorrow?',late.state,noSource),null);
 

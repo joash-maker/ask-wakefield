@@ -84,7 +84,7 @@ const standalone=await ask('Beginner yoga near Pontefract on Saturday');
 assert.equal(standalone.state.constraints.sportGuide.kind,'yoga');
 assert.match(standalone.reply,/Pontefract[\s\S]*Saturday[\s\S]*beginner/);
 const web=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-assert.match(web,/welcomeMsg">Hi, I’m Ask Wakefield, your independent AI guide to the whole Wakefield district/);
+assert.match(web,/welcomeMsg">Ey up! I'm Ask Wakefield\./);
 assert.match(web,/Chat options[\s\S]*Start a new chat[\s\S]*Copy conversation/);
 assert.match(web,/Information can be wrong or out of date/);
 assert(!/View recent chats|Start Chatting/.test(web));

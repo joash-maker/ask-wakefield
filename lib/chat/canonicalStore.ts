@@ -556,7 +556,14 @@ async function events(
       ? eveningRecords(s, messages, detail)
       : detail;
   }
+  const familyVisitIdeas = s.family && !s.paidOnly &&
+    s.constraints.familyVisitDiscovery !== false &&
+    !s.includeCategories.length && !s.restrictions.length &&
+    (!s.area || s.area === "Wakefield city centre") &&
+    !/\b(?:wheelchair|accessible|dogs?|live (?:music|events))\b/i.test(s.question);
   const window = s.dateRange;
+  if (!window && familyVisitIdeas && s.constraints.familyVisitDiscovery)
+    return base([], "family-places", "family-place-guide-v1", {familyVisitIdeas:true, recordsReplace:false});
   if (!window)
     return base(
       [],
@@ -579,9 +586,6 @@ async function events(
     !specificCityDay &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
-  const museumWeek = s.family && !cityEnabled && (!s.area || s.area === "Wakefield city centre")
-    ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null)
-    : null;
   let cityCoveragePartial = false;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
@@ -591,7 +595,7 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled});
+    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family});
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
@@ -605,6 +609,11 @@ async function events(
           (c: any) =>
             normal(c.title) === normal(title) && c.occurrenceDates?.length,
         );
+      const review = !Array.isArray(catalogueResult) ? catalogueResult : null;
+      const museumGap = s.family && !cityEnabled && !s.area && review && !review.museumCoverage &&
+        !catalogue.some((c: any) => c.familyVerified && (!s.freeOnly || c.priceStatus === "free") &&
+          (!s.paidOnly || ["paid", "variable"].includes(c.priceStatus)) &&
+          s.ages.every(a => (c.minAge == null || a >= c.minAge) && (c.maxAge == null || a <= c.maxAge)));
       const [council, tileyard, city] = await Promise.all([
         wanted("Wakefield Christmas Market")
           ? fetchCouncilSeasonalContext().catch(() => null)
@@ -617,7 +626,8 @@ async function events(
               )
               .catch(() => null)
           : null,
-        cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
+        cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) :
+          museumGap ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
       ]);
       const reviewed = [
         ...(council?.eventCards || []),
@@ -628,14 +638,14 @@ async function events(
         ...catalogue.filter((c: any) => !replaced.has(normal(c.title))),
         ...reviewed,
       ];
-      if(city&&!Array.isArray(catalogueResult)&&catalogueResult){
-        const eligible=respectCatalogueReview(city.events,catalogueResult.blocked);
+      if(city&&review){
+        const eligible=respectCatalogueReview(city.events,review.blocked);
         raw=mergeCityVenueEvidence(eligible,raw);
         cityCoveragePartial=city.partial;
       }
       provenance = "weekly-catalogue-v1";
     } else {
-      const [experience, wx, council, tileyard, supplement, city] = await Promise.all(
+      const [experience, wx, council, tileyard, supplement, city, museum] = await Promise.all(
         [
           readers.fetchExperienceWakefieldEventsContext(),
           readers.fetchWxWhatsOnContext(),
@@ -655,6 +665,7 @@ async function events(
             today: londonCalendar().today,
           }),
           cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true") ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
+          s.family && !cityEnabled && !s.area ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
         ],
       );
       raw = [
@@ -668,10 +679,10 @@ async function events(
         raw=mergeCityVenueEvidence(city.events,raw);
         cityCoveragePartial=city.partial||!wx||!experience;
       }
+      if (museum?.events.length) raw = mergeCityVenueEvidence(museum.events,raw);
+      if (museum?.partial) cityCoveragePartial = true;
     }
   }
-  const museum = await museumWeek;
-  if (museum?.events.length) raw = mergeCityVenueEvidence(museum.events,raw);
   // Narrow to the city before the shortlist is capped, so district events
   // cannot crowd city ones out of it.
   if (s.area === "Wakefield city centre")
@@ -864,9 +875,7 @@ async function events(
         cityCoveragePartial,
         datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
-        familyVisitIdeas: s.family && !s.paidOnly && !s.includeCategories.length &&
-          (!s.area || s.area === "Wakefield city centre") &&
-          !/\b(?:wheelchair|accessible|dogs?|live (?:music|events))\b/i.test(s.question),
+        familyVisitIdeas,
         live,
         otherArea,
         unsupported: /wheelchair|accessible|dogs? friendly|toddlers?|which (?:one|of (?:those|them)) (?:has|have|does|do|sells?)\b/i.test(

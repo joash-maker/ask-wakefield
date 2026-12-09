@@ -36,7 +36,8 @@ export function initialState(raw: any = null): ConversationState {
     paidOnly: raw?.paidOnly ?? week?.filters?.price === "paid",
     family: raw?.family ?? week?.filters?.family ?? false,
     ages: raw?.ages || [],
-    selectedId: raw?.selectedId || constraints.eventFocus?.id || null,
+    selectedId: raw && Object.hasOwn(raw,"selectedId")
+      ? raw.selectedId : constraints.eventFocus?.id || null,
     selectedName: raw?.selectedName || null,
     lastIntent: raw?.lastIntent || "general",
     constraints,
@@ -69,6 +70,9 @@ export function mergeConversationState(
     s.ages = [];
     s.timeWindow = null;
     s.placeTime = null;
+    s.area = null;
+    s.dateRange = null;
+    s.weekday = null;
     s.selectedId = null;
     s.selectedName = null;
     s.constraints = {};
@@ -82,6 +86,9 @@ export function mergeConversationState(
     s.freeOnly = false;
     s.paidOnly = false;
     s.family = false;
+    s.ages = [];
+    delete s.constraints.lowCostPreference;
+    delete s.constraints.familyVisitDiscovery;
     s.weekday = null;
     s.timeWindow = null;
     s.placeTime = null;
@@ -204,9 +211,11 @@ export function mergeConversationState(
       ...(s.constraints.outing || {}),
       plan: delta.planner,
     };
-  if (delta.dateRange && delta.operation === "discover") {
+  if (delta.dateRange && delta.operation === "discover" && !delta.selectedId && !delta.selectedName) {
     s.selectedId = null;
     s.selectedName = null;
+    delete s.constraints.eventFocus;
+    delete s.constraints.outing;
   }
   if (!s.dateRange) delete s.constraints.eventWeek;
   if (s.dateRange)

@@ -1,7 +1,7 @@
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
 import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
-import { childAges, datedLeisureRequest, londonCalendar } from "../event-request-policy.js";
+import { childAges, datedLeisureRequest, isLeisureDiscovery, londonCalendar } from "../event-request-policy.js";
 import { outingTime } from "../outing-time.js";
 import { selectedOuting, outingParty } from "../outing-companion.js";
 import { contextualOutingPlan, fallbackOutingPlan } from "../outing-planner.js";
@@ -196,8 +196,11 @@ export async function extractIntentAndDelta(
     needs.push("food");
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
   const datedLeisure = datedLeisureRequest(q);
+  const familyDiscovery = isLeisureDiscovery(q) &&
+    /\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q);
+  const asksForPlaces = /\b(?:somewhere|(?:a |any )?places?)\s+to\s+take\b|\bwhere\s+(?:can|should|could)\s+(?:i|we)\s+take\b/i.test(q);
   const isEvent =
-    datedLeisure ||
+    datedLeisure || familyDiscovery ||
     christmasMarkets ||
     /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(q) ||
     music;
@@ -304,7 +307,8 @@ export async function extractIntentAndDelta(
     )
   )
     delta.newTopic = false;
-  if (delta.newTopic) delta.operation = "discover";
+  if (delta.newTopic && !delta.selectedId)
+    delta.operation = "discover";
   if (
     !delta.newTopic &&
     previous.topic === topic &&
@@ -430,7 +434,21 @@ export async function extractIntentAndDelta(
   if (/\bafternoon\b/i.test(q))
     delta.timeWindow = { startHour: 12, endHour: 17, label: "afternoon" };
   if (/\bany time|all day\b/i.test(q)) delta.timeWindow = null;
-  if (/\b(?:free|no charge|no cost)\b/i.test(q)) delta.freeOnly = true;
+  const budgetPreference = /\b(?:low[- ]cost|inexpensive|cheap|budget[- ]friendly)\b/i.test(q);
+  if (budgetPreference && (familyDiscovery || previous.family)) {
+    // Free is an honest starting point; never guess what "low-cost" means.
+    delta.freeOnly = true;
+    delta.requirements = {...delta.requirements, lowCostPreference: true};
+  } else if (/\b(?:free|no charge|no cost)\b/i.test(q)) {
+    delta.freeOnly = true;
+    delta.requirements = {...delta.requirements, lowCostPreference: false};
+  }
+  if (familyDiscovery || (previous.family && asksForPlaces)) {
+    delta.requirements = {...delta.requirements, familyVisitDiscovery: true};
+    if (!namedEvent && !asksParking && !delta.selectedId) delta.clearSelection = true;
+  }
+  if (/\b(?:events? only|only (?:show |list )?(?:me )?(?:actual |scheduled )?events?)\b/i.test(q))
+    delta.requirements = {...delta.requirements, familyVisitDiscovery: false};
   if (/\b(?:paid|ticketed)\b/i.test(q)) delta.paidOnly = true;
   if (/\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q)) delta.family = true;
   const ages = childAges(q, Boolean(previous.family || delta.family));
@@ -457,6 +475,8 @@ export async function extractIntentAndDelta(
     /\b(pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby|denby dale)\b/i,
   )?.[1];
   if (area) delta.area = area[0].toUpperCase() + area.slice(1);
+  else if (familyDiscovery && /\bin wakefield(?=\s+(?:this|next|today|tomorrow|on)\b|[?.!]*$)/i.test(q))
+    delta.area = null;
   else if (
     /wakefield city|(?:city|town) cent(?:re|er)|\b(?:heart|centre|center|middle) of (?:the )?(?:city|town|wakefield)\b(?! district)|\bcentral wakefield\b|\bin(?:to)? town\b|northgate|wood street|burton street|trinity walk/i.test(
       q,
@@ -659,9 +679,20 @@ export async function extractIntentAndDelta(
     delta.operation = "detail";
     delta.requirements = { ...delta.requirements, eveningPlan: true };
   } else delta.requirements = { ...delta.requirements, eveningPlan: false };
+  // A full, independently scoped café/food question starts a new search.
+  // An outing anchor only survives when the wording actually refers to it.
+  const standaloneFood = previous.topic !== "food" && topic === "food" &&
+    /^(?:where (?:can|should|could) (?:we|i) (?:get|find|go)|find me|show me|recommend)\b/i.test(q) &&
+    /\b(?:in|around) (?:the )?(?:wakefield|city cent(?:re|er)|district)\b/i.test(q) &&
+    !/\b(?:nearby|beforehand|afterwards|there|after the|before the|near the)\b/i.test(q);
+  if (standaloneFood) {
+    delta.newTopic = true;
+    delta.topic = "food";
+    delta.clearSelection = true;
+  }
   const context = selectedOuting(previous);
   if (
-    context &&
+    !standaloneFood && context &&
     (needs.length ||
       previous.constraints.outing?.activeTopic === "warmup" ||
       /warm(?:ing)? up|sit down/i.test(q)) &&

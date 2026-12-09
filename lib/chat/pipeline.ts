@@ -1,3 +1,4 @@
+import { planTurn } from "./turnPlan.ts";
 import { extractIntentAndDelta } from "./intent.ts";
 import {
   initialState,
@@ -36,10 +37,16 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   });
   // Timings only, so slow steps can be found without logging visitor text.
   const started = Date.now();
-  const open = await openAnswer(messages, prev);
-  if (open) return general(open);
-  const delta = await extractIntentAndDelta(question, prev, messages);
-  const state = mergeConversationState(prev, delta);
+  const { route, delta, state } = await planTurn(question, prev, messages);
+  if (route === "urgent")
+    return {
+      ...general({reply:"I’m sorry things are this hard. If you might hurt yourself now, call 999. If you can, tell someone you trust and ask them to stay with you. You can also call Samaritans free on 116 123.",provider:"fixed"}),
+      verification:"urgent-guidance-v1",
+    };
+  if (route === "general") {
+    const answer = await openAnswer(messages, prev);
+    if (answer) return general(answer);
+  }
   const retrieval = await queryAndFilterCanonicalRecords(
     state,
     delta,
@@ -51,11 +58,11 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   const undatedEvents =
     retrieval.mode === "clarify-events" &&
     !/\b(?:today|tonight|tomorrow|this (?!winter|season|christmas|year|festive)|next (?!year)|weekend|week|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?\s+(?:dec|jan|feb|nov))\b/i.test(question);
-  if (retrieval.mode === "clarify" || undatedEvents) {
+  if (route === "optional" && (retrieval.mode === "clarify" || undatedEvents)) {
     const topic = await topicListingAnswer(question);
     if (topic) return { ...topic, state };
-    const lost = await openAnswer(messages, state, {
-      lost: !undatedEvents,
+    const lost = await openAnswer(messages, prev, {
+      lost: !undatedEvents && prev.topic !== "general",
       undated: undatedEvents,
     });
     if (lost) return general(lost);

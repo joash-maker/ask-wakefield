@@ -1,4 +1,4 @@
-import type { VerifiedPayload, CanonicalRecord } from "./types.ts";
+import type { VerifiedPayload, CanonicalRecord, ConversationState } from "./types.ts";
 import { dateLabel, formatWeekCards } from "../event-week-window.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { timesForCard, cleanSessionTimes } from "../event-session-times.js";
@@ -95,6 +95,19 @@ function distinctSources(sources: any[], records: CanonicalRecord[]) {
     return [at ? { ...s, title: `${s.title} (${at})` } : s];
   });
 }
+function familyPlaceGuide(state: ConversationState) {
+      const museumUrl = "https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/for-families/";
+      const parkUrl = "https://www.wakefield.gov.uk/parks-countryside-and-outdoor-spaces/parks/thornes-park";
+      const who = state.ages.length ? " for ages " + new Intl.ListFormat("en-GB").format(state.ages.map(String)) : "";
+      const reply = "**Free places to try" + who + "** (not scheduled events)\n" +
+        `**Wakefield Museum:** indoor trails and hands-on displays. [Visiting with children](${museumUrl})\n` +
+        (!state.area ? `**Thornes Park:** a playground with equipment for younger and older children. [Play area details](${parkUrl})\n` : "") +
+        "\nCheck the venue information before you set off. I haven’t confirmed opening for a particular time.";
+      const sources = [{title:"Wakefield Museum: visiting with children",url:museumUrl}];
+      if (!state.area) sources.push({title:"Thornes Park: Wakefield Council",url:parkUrl});
+      return {reply,sources};
+}
+
 export function renderResponse(payload: VerifiedPayload) {
   const { retrieval, state } = payload,
     ctx = retrieval.context || {};
@@ -192,7 +205,8 @@ export function renderResponse(payload: VerifiedPayload) {
           {
             musicOnly: state.includeCategories.includes("music"),
             cityCards: (state.area === "Wakefield city centre" || ctx.datedDistrictCards) && !!(state.weekday || state.dateRange.kind === "day"),
-            showPrice: priceAsked,
+            showPrice: priceAsked || (state.family && state.freeOnly),
+            showFamilyAge: state.family,
             priceLabel: (r: any) => r.priceStatus === "free" ? "Free" : r.priceRaw || "Price not confirmed",
             limit: /\b(?:two|2) (?:options|ideas|suggestions|events)\b/i.test(state.question) ? 2 : null,
             brief:
@@ -217,7 +231,7 @@ export function renderResponse(payload: VerifiedPayload) {
             "\n\n" +
             reply;
     }
-    if (state.freeOnly) reply = "Confirmed free entries only.\n\n" + reply;
+    if (state.freeOnly && !state.constraints.lowCostPreference) reply = "Confirmed free entries only.\n\n" + reply;
     if (records.length && /what time|when.*start/i.test(state.question))
       reply = records
         .map(
@@ -293,22 +307,25 @@ export function renderResponse(payload: VerifiedPayload) {
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     const visitIdeas = !records.length && !ctx.unsupported && ctx.familyVisitIdeas;
     if (visitIdeas) {
-      const museumUrl = "https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/for-families/";
-      const parkUrl = "https://www.wakefield.gov.uk/parks-countryside-and-outdoor-spaces/parks/thornes-park";
-      const who = state.ages.length ? " for ages " + new Intl.ListFormat("en-GB").format(state.ages.map(String)) : "";
-      reply += "\n\n**Free places to try" + who + "** (not scheduled events)\n" +
-        `**Wakefield Museum:** indoor trails and hands-on displays. [Visiting with children](${museumUrl})\n` +
-        (!state.area ? `**Thornes Park:** a playground with equipment for younger and older children. [Play area details](${parkUrl})\n` : "") +
-        "\nCheck the venue information before you set off. I haven’t confirmed opening for a particular time.";
-      sources.push({title:"Wakefield Museum: visiting with children",url:museumUrl});
-      if (!state.area) sources.push({title:"Thornes Park: Wakefield Council",url:parkUrl});
+      const guide = familyPlaceGuide(state);
+      reply += "\n\n" + guide.reply;
+      sources.push(...guide.sources);
     }
-    question = visitIdeas ? "" :
+    if (state.family && state.freeOnly && state.constraints.lowCostPreference)
+      reply += (records.length || visitIdeas)
+        ? "\n\nI’ve kept this to options I could check were free."
+        : "\n\nI haven’t assumed a price limit for paid activities.";
+    question = visitIdeas || (state.family && state.freeOnly && state.constraints.lowCostPreference) ? "" :
       state.weekday || state.timeWindow || ctx.datedDistrictCards
         ? records.length
           ? "Would you like a closer look at one of these events?"
           : "Would you like to try another date or type of activity?"
         : "Is there a particular day or type of event you’re after?";
+  } else if (mode === "family-places") {
+    const guide = familyPlaceGuide(state);
+    reply = guide.reply;
+    sources.push(...guide.sources);
+    question = "Which day are you thinking of going?";
   } else if (mode === "event-closed") {
     const r = records[0],
       session = ctx.nextStart

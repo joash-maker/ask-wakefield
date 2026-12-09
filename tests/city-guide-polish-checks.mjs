@@ -45,7 +45,7 @@ assert.match(weeklyBudget.reply,/Family Fun at Wakefield Museum/);
 assert(weeklyBudget.sources.some(s=>s.url===museum));
 const ageFollowup=await ask('Anything or fun activities for kids 4 and 7 years old',weeklyBudget);
 assert.deepEqual(ageFollowup.state.ages,[4,7]);
-assert.match(ageFollowup.reply,/Family Fun at Wakefield Museum/);
+assert.match(ageFollowup.reply,/Family Fun at Wakefield Museum[\s\S]*Ages 3\+/);
 assert.doesNotMatch(ageFollowup.reply,/General AI answer/);
 const younger=await ask('Activities for kids 2 and 7 years old',weeklyBudget);
 assert.deepEqual(younger.state.ages,[2,7]);

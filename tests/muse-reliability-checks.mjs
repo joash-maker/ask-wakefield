@@ -37,7 +37,7 @@ globalThis.fetch=async (input,opts={})=>{
   return Response.json({values:[]});
  }
  if(u.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
- if(u===theatre.url)return theatreDown?new Response('',{status:503}):new Response(`<a class="c-media--event" href="${show}"><time itemprop="startDate" datetime="2026-12-09T10:00:00Z"></time><time itemprop="endDate" datetime="2026-12-10T19:00:00Z"></time></a>`);
+ if(u===theatre.url)return theatreDown?new Response('',{status:503}):new Response(`<a class="c-media--event" href="${show}"><time itemprop="startDate" datetime="2026-12-09T10:00:00Z"></time><time itemprop="endDate" datetime="2026-12-12T19:00:00Z"></time></a>`);
  if(u===show)return theatreDown?new Response('',{status:503}):new Response(panto);
  if(u===hp.url)return hpDown?new Response('',{status:503}):new Response(exhibit);
  if(u===wx.url)return new Response('',{status:503});

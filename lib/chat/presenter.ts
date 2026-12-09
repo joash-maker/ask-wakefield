@@ -779,7 +779,9 @@ export function renderResponse(payload: VerifiedPayload) {
         " These branches list dine-in service. I haven’t checked whether a table is free.";
     question = "Would you like to adjust the time or look for another option?";
   } else if (mode === "clarify") {
-    reply = "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
+    reply = /^where (?:can|do|should) (?:i|we)(?:\s+etc)?[?!. ]*$/i.test(state.question)
+      ? "What would you like to find, and is there a part of the Wakefield district that suits you?"
+      : "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
     sources.push({title:"Wakefield Council",url:"https://www.wakefield.gov.uk/"});
   } else {
     reply =
@@ -822,7 +824,13 @@ export function renderResponse(payload: VerifiedPayload) {
   text = text.trim();
   reply = text.replace(/\uE000(\d+)\uE001/g, (_, i) => links[+i]);
   if (question) reply += (reply ? "\n\n" : "") + question;
-  const followups = mode === "clarify"
+  const followups = Array.isArray(ctx.choiceChips) ? ctx.choiceChips
+    : mode === "event-list" && question
+      ? [...(state.dateRange && ["this-week","next-week","weekend"].includes(state.dateRange.kind) && !state.weekday ? ["What about Saturday?"] : []),
+         ...(!state.freeOnly ? ["Free events only"] : []),
+         ...(!state.family ? ["Family activities"] : [])].slice(0, 3)
+    : /^(?:place-list|place-detail|place-hours)$/.test(mode) && question && state.topic==="food" ? ["Any others?"]
+    : mode === "clarify"
     ? ["What’s on this week in Wakefield?", "Where can I get coffee in Wakefield?", "When are my bins collected?"]
     : retrieval.provenance === "district-sport-guide-v1" && !state.constraints.sportGuide?.kind && !state.area
     ? ["Pilates in Pontefract", "Where can I play padel?", "Find a running club"]
@@ -830,7 +838,7 @@ export function renderResponse(payload: VerifiedPayload) {
       ? ["Coffee in Wakefield city centre", "Coffee in Ossett"]
       : retrieval.provenance === "district-culture-guide-v1"
         ? ["What’s on this week in Wakefield?"]
-        : question ? [question] : [];
+        : [];
   return {
     reply,
     sources: distinctSources(sources, records).slice(0, 8),

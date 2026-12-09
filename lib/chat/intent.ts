@@ -1,3 +1,4 @@
+import { localActivitiesDelta } from "./localActivities.ts";
 import { districtGuideDelta } from "./districtGuide.ts";
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
@@ -49,7 +50,7 @@ export async function extractIntentAndDelta(
   previous: ConversationState,
   messages: any[] = [],
 ): Promise<TurnDelta> {
-  const q = question.trim(),
+  const q = question.trim().replace(/\bwhare\b/gi,"where"),
     n = norm(q),
     cal = londonCalendar();
   // "Where can we park?" is a parking question. "Thornes Park" is not.
@@ -114,6 +115,8 @@ export async function extractIntentAndDelta(
     delta.operation = "ack";
     return delta;
   }
+  const localActivities = localActivitiesDelta(q,previous);
+  if (localActivities) return localActivities;
   const guide = districtGuideDelta(q, previous);
   if (guide) return guide;
   // Resolve short follow-ups against an explicitly selected café before

@@ -1,3 +1,4 @@
+import { localActivitiesAnswer } from "./localActivities.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { eventVenue, atEventVenue } from "./venueScope.ts";
 import { trustAnswer } from "./localTrust.ts";
@@ -120,6 +121,7 @@ function guidance(
       ...constraints,
       lastIntent: result.state?.lastIntent || result.kind || provenance,
       recordsReplace: false,
+      ...(Array.isArray(result.choices)?{choiceChips:result.choices}:{}),
     }),
     guidanceId: id,
   };
@@ -1667,6 +1669,8 @@ export async function queryAndFilterCanonicalRecords(
     const place = await namedPlace(state);
     if (place) return place;
   }
+  if (delta.requirements?.localActivities)
+    return guidance(localActivitiesAnswer(state.constraints.localActivities))!;
   const districtMode = delta.requirements?.districtGuideMode;
   if (districtMode === "sport" && state.constraints.sportGuide)
     return guidance(await sportGuide(state.constraints.sportGuide), "district-sport-guide-v1")!;

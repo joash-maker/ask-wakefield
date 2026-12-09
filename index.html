@@ -197,6 +197,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .chat-credit{line-height:1.35;letter-spacing:0;text-transform:none}
 .chat-credit p+p{margin-top:3px}
 #chatActionStatus{font-weight:600}
+.welcome-row{display:flex;align-items:flex-start;gap:8px}.welcome-stalk{flex:0 0 24px;display:block;margin-top:3px;object-fit:contain}
 </style>
 
 <!-- Vercel Web Analytics -->
@@ -317,7 +318,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <div class="messages" id="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
         <div class="msg bot">
           <div class="msg-label">Ask Wakefield</div>
-          <div class="msg-text" id="welcomeMsg">Hi, I’m Ask Wakefield, your independent AI guide to the whole Wakefield district. Ask about a day out, a coffee spot or something active nearby. Start anywhere, or name a town or neighbourhood.</div>
+          <div class="welcome-row"><img class="welcome-stalk" src="/icons/rhubarb-stalk.svg" alt="" width="24" height="28"><div class="msg-text" id="welcomeMsg">Ey up! I'm Ask Wakefield. Fancy a day out, a good coffee or something new to try? Tell me where in the district you're looking.</div></div>
         </div>
       </div>
 
@@ -983,7 +984,7 @@ function resetChat() {
   chipsEl.style.display = 'flex';
   var wrap = document.createElement('div');
   wrap.className = 'msg bot';
-  wrap.innerHTML = '<div class="msg-label">Ask Wakefield</div><div class="msg-text" id="welcomeReset"></div>';
+  wrap.innerHTML = '<div class="msg-label">Ask Wakefield</div><div class="welcome-row"><img class="welcome-stalk" src="/icons/rhubarb-stalk.svg" alt="" width="24" height="28"><div class="msg-text" id="welcomeReset"></div></div>';
   msgsEl.appendChild(wrap);
   wrap.querySelector('#welcomeReset').textContent = welcomeText();
   inputEl.focus();

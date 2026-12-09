@@ -1,0 +1,7 @@
+# Local discovery preview
+
+- Exact “Ey up!” greeting, with a decorative SVG rhubarb stalk and empty alt text on both initial render and reset.
+- Approved local entries and first-visit evidence live in the typed discovery catalogue for this preview; it does not read or write production Sheets. A first-visit note is displayed only with source and verified date. Knottingley’s club page supports the free indoor term-time taster, provided equipment, and swimwear and towel guidance. The enquiry link does not confirm a booking. Seasonal Pugneys prices and meeting instructions were not used; the Umbrella listing is link-only.
+- Cricket, pickleball and paddlesports get distinct reviewed results, and the broad request spanning clubs, walking and community gets three sections. The signed follow-up keeps a relevant sport, town or named venue, but exits on a new topic. The guide never guarantees an available slot. “Padel” remains the separate racquet-sport route.
+- Event and place chips are visitor choices rather than duplicate assistant questions. Established council signposts and published event sourcing stay intact.
+- Regression coverage is in `tests/local-activities-discovery-checks.mjs`, alongside existing catalogue, continuity and browser entry-point tests.

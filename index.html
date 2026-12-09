@@ -186,6 +186,17 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .hero-eyebrow{font-size:9px;letter-spacing:.06em}
  .chat-brand-sub{display:none}
 }
+/* Chat controls remain reachable without making the phone composer taller. */
+.chat-controls{position:relative}
+.chat-controls summary{display:grid;place-items:center;list-style:none;cursor:pointer;font-size:24px;line-height:1}
+.chat-controls summary::-webkit-details-marker{display:none}
+.chat-controls summary:focus-visible{outline:3px solid #9d1747;outline-offset:2px}
+.chat-controls-panel{position:absolute;right:0;top:calc(100% + 5px);z-index:6;width:max-content;max-width:230px;padding:4px;border:1px solid var(--guide-line);border-radius:10px;background:#fffdf9;box-shadow:0 6px 20px #30201b26}
+.chat-controls-panel button{display:block;width:100%;min-height:44px;padding:7px 12px;border:0;border-radius:6px;background:transparent;color:var(--guide-ink);font-size:14px;text-align:left}
+.chat-controls-panel button:hover,.chat-controls-panel button:focus-visible{background:#f8e7ee}
+.chat-credit{line-height:1.35;letter-spacing:0;text-transform:none}
+.chat-credit p+p{margin-top:3px}
+#chatActionStatus{font-weight:600}
 </style>
 
 <!-- Vercel Web Analytics -->
@@ -289,39 +300,38 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <div class="chat-header">
         <div class="chat-brand">
           <div class="chat-brand-name">Ask <em>Wakefield</em></div>
-          <div class="chat-brand-sub">Your independent local assistant</div>
+          <div class="chat-brand-sub">Your guide to the Wakefield district</div>
         </div>
         <div class="chat-header-right">
           <div class="chat-status" aria-label="Ask Wakefield is online"><span class="status-dot"></span><span>Online</span></div>
-          <button class="new-chat-btn" id="copyChatBtn" onclick="copyChatHistory()" aria-label="Copy chat">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" stroke-width="2"/></svg>
-            <span>Copy</span>
-          </button>
-          <button class="new-chat-btn" onclick="resetChat()" aria-label="Start a new chat">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 3v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>New</span>
-          </button>
+          <details class="chat-controls" id="chatControls">
+            <summary class="new-chat-btn" aria-label="Chat options" title="Chat options">⋯</summary>
+            <div class="chat-controls-panel">
+              <button type="button" onclick="closeChatControls(); resetChat()">Start a new chat</button>
+              <button type="button" id="copyChatBtn" onclick="closeChatControls(true); copyChatHistory()">Copy conversation</button>
+            </div>
+          </details>
         </div>
       </div>
 
       <div class="messages" id="messages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text">
         <div class="msg bot">
           <div class="msg-label">Ask Wakefield</div>
-          <div class="msg-text" id="welcomeMsg"></div>
+          <div class="msg-text" id="welcomeMsg">Hi, I’m Ask Wakefield, your independent AI guide to the whole Wakefield district. Ask about a day out, a coffee spot or something active nearby. Start anywhere, or name a town or neighbourhood.</div>
         </div>
       </div>
 
       <div class="chips" id="chips">
-        <button class="chip" onclick="sendMsg('What\'s on this week in Wakefield?')">What's on</button>
-        <button class="chip" onclick="sendMsg('What free or low-cost things can families do in Wakefield this week?')">Families</button>
+        <button class="chip" onclick="sendMsg('What\'s on this week in Wakefield?')">What’s on this week?</button>
+        <button class="chip" onclick="sendMsg('What free or low-cost things can families do in Wakefield this week?')">Free family ideas</button>
         <button class="chip" onclick="sendMsg('Where can I get good food or coffee in Wakefield?')">Food &amp; coffee</button>
-        <button class="chip chip-wide" onclick="sendMsg('What sports, gyms, running clubs, swimming and fitness activities are available in Wakefield?')">Sports &amp; fitness</button>
+        <button class="chip" onclick="sendMsg('What sports, gyms, running clubs, swimming and fitness activities are available in Wakefield?')">Sports &amp; fitness</button>
         <button class="chip chip-wide" onclick="sendMsg('What local clubs, walking groups and community groups can I join in Wakefield?')">Clubs &amp; community</button>
         <button class="chip chip-wide" onclick="sendMsg('Help me with a Wakefield local service such as bins, parking or transport.')">Local services</button>
       </div>
 
       <div class="input-area">
-        <input type="text" id="userInput" aria-label="Your question about Wakefield" placeholder="Ask anything about Wakefield..." autocomplete="off" />
+        <input type="text" id="userInput" aria-label="Your question about Wakefield" placeholder="Ask a local question…" autocomplete="off" />
         <button id="voiceBtn" title="Voice input" aria-label="Voice input">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="2"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3M8 22h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
@@ -329,7 +339,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </div>
-      <div class="chat-credit">Powered by <a href="https://mediahubink.com" target="_blank" rel="noopener">Mediahubink Limited</a> · <a href="/privacy">Privacy</a><br><span style="letter-spacing:0;color:rgba(255,255,255,.22)">Please don’t share sensitive personal information.</span></div>
+      <div class="chat-credit">
+        <p>Ask Wakefield is an independent AI assistant. Information can be wrong or out of date. Check important details with the official source.</p>
+        <p>Don’t share sensitive personal information. <a href="/privacy">Privacy</a> · <a href="https://mediahubink.com" target="_blank" rel="noopener">Mediahubink Limited</a></p>
+        <p id="chatActionStatus" role="status" hidden></p>
+      </div>
     </div>
     <div class="assistant-links">
       <a href="/submit-event">+ Submit an event</a>
@@ -420,7 +434,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   <div class="trust-grid">
     <div class="trust-item"><button class="trust-q" aria-expanded="false" onclick="toggleTrust(this)"><span>Is this an official Wakefield Council service?</span><span>+</span></button><div class="trust-a">No. Ask Wakefield is an independent tool built by <a href="https://mediahubink.com" target="_blank" rel="noopener">Mediahubink</a>. For official council services visit <a href="https://www.wakefield.gov.uk" target="_blank" rel="noopener">wakefield.gov.uk</a> or call 0345 8 506 506.</div></div>
     <div class="trust-item"><button class="trust-q" aria-expanded="false" onclick="toggleTrust(this)"><span>Can the AI get things wrong?</span><span>+</span></button><div class="trust-a">Yes. Ask Wakefield is designed to use current and official sources where appropriate, but AI can still make mistakes. Verify important information before acting on it.</div></div>
-    <div class="trust-item"><button class="trust-q" aria-expanded="false" onclick="toggleTrust(this)"><span>What happens to my messages?</span><span>+</span></button><div class="trust-a">Messages are sent to our AI service provider to generate a response. Ask Wakefield does not create a saved customer chat history for you on this website. Provider-side technical retention may apply, so please do not submit sensitive personal information.</div></div>
+    <div class="trust-item"><button class="trust-q" aria-expanded="false" onclick="toggleTrust(this)"><span>What happens to my messages?</span><span>+</span></button><div class="trust-a">Messages are sent to our AI service provider to generate a response. There is no chat-history account. This browser tab can restore the current chat after a refresh; Start a new chat clears it from the tab. Provider-side technical retention may apply, so please do not submit sensitive personal information.</div></div>
     <div class="trust-item"><button class="trust-q" aria-expanded="false" onclick="toggleTrust(this)"><span>How are changing facts checked?</span><span>+</span></button><div class="trust-a">For changing information such as events, opening times, travel, parking and some local services, Ask Wakefield can check current trusted sources when available and show source links in the chat.</div></div>
   </div>
 </section>
@@ -452,17 +466,25 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 </button>
 
 <script>
-// GREETING
-function greeting() {
-  var h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+// Keep the first welcome and the reset welcome identical.
+var chatWelcome = document.getElementById('welcomeMsg').textContent;
+function welcomeText() { return chatWelcome; }
+
+// Native disclosure: keyboard and touch use the same controls.
+var chatControls = document.getElementById('chatControls');
+function closeChatControls(restoreFocus) {
+  chatControls.open = false;
+  if (restoreFocus) chatControls.querySelector('summary').focus();
 }
-function welcomeText() {
-  return greeting() + ". What would you like to find in Wakefield? Ask what’s on, where to go or how to get there.";
-}
-document.getElementById('welcomeMsg').textContent = welcomeText();
+document.addEventListener('pointerdown', function(event) {
+  if (chatControls.open && !chatControls.contains(event.target)) closeChatControls();
+});
+chatControls.addEventListener('keydown', function(event) {
+  if (chatControls.open && event.key === 'Escape') {
+    event.preventDefault();
+    closeChatControls(true);
+  }
+});
 
 // BACK TO TOP
 var bttBtn = document.getElementById('backToTop');
@@ -947,6 +969,9 @@ function getFollowups(question, answer, afterEl) {
 function resetChat() {
   chatGeneration++;
   clearSavedChat();
+  var status = document.getElementById('chatActionStatus');
+  status.hidden = true;
+  status.textContent = '';
   chatHistory = [];
   stateToken = null;
   inputEl.value = '';
@@ -1105,15 +1130,12 @@ function copyChatHistory() {
   });
   var text = blocks.join('\n\n').trim();
   if (!text) return;
-  var btn = document.getElementById('copyChatBtn');
-  var original = btn.innerHTML;
-  copyTextToClipboard(text, function() {
-    btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Copied!';
-    setTimeout(function() { btn.innerHTML = original; }, 2000);
-  }, function(message) {
-    btn.textContent = message || 'Copy failed';
-    setTimeout(function() { btn.innerHTML = original; }, 2500);
-  });
+  var status = document.getElementById('chatActionStatus');
+  function report(message) {
+    status.hidden = false;
+    status.textContent = message;
+  }
+  copyTextToClipboard(text, function() { report('Conversation copied.'); }, report);
 }
 
 // COPY EMBED

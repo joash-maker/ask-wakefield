@@ -1,3 +1,4 @@
+import { foodAndCultureGuide, sportGuide } from "./districtGuide.ts";
 import {
   canonicalise,
   mergeCanonicalRecords,
@@ -1627,6 +1628,11 @@ export async function queryAndFilterCanonicalRecords(
     const place = await namedPlace(state);
     if (place) return place;
   }
+  const districtMode = delta.requirements?.districtGuideMode;
+  if (districtMode === "sport" && state.constraints.sportGuide)
+    return guidance(await sportGuide(state.constraints.sportGuide), "district-sport-guide-v1")!;
+  if (districtMode === "food" || districtMode === "culture")
+    return guidance(foodAndCultureGuide(districtMode), "district-guide-v1")!;
   if (state.constraints.pendingStation)
     return base([], "station-choice", "station-choice", {
       recordsReplace: false,

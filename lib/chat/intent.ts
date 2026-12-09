@@ -1,3 +1,4 @@
+import { districtGuideDelta } from "./districtGuide.ts";
 import { acceptsOffer, asksStillOn } from "./openChat.ts";
 import type { ConversationState, TurnDelta, Topic } from "./types.ts";
 import { eventWeekWindow, weekdayInWindow } from "../event-week-window.js";
@@ -113,6 +114,8 @@ export async function extractIntentAndDelta(
     delta.operation = "ack";
     return delta;
   }
+  const guide = districtGuideDelta(q, previous);
+  if (guide) return guide;
   // Resolve short follow-ups against an explicitly selected café before
   // generic date/parking routes. Full new searches still go through routing.
   const priorPlace = selectedLocalPlace(previous);
@@ -733,7 +736,7 @@ export async function extractIntentAndDelta(
   }
   if (
     /^Help me find an activity in /i.test(q) ||
-    (previous.constraints.activitySearch && !needs.length)
+    (previous.constraints.activitySearch && !needs.length && (!topic || topic === "activities"))
   ) {
     delta.topic = "activities";
     delta.newTopic = false;

@@ -190,7 +190,7 @@ export function renderResponse(payload: VerifiedPayload) {
       "Which dates would you like to plan for? School half-term dates vary. Tell me the dates and the children’s ages so I can check local events.";
   } else if (mode === "guidance" && records[0]) {
     reply = guidanceText(records[0]);
-    question = "Would you like help with the next step?";
+    question = retrieval.provenance.startsWith("district-") ? "" : "Would you like help with the next step?";
   } else if (mode === "event-list") {
     reply = state.dateRange
       ? formatWeekCards(
@@ -618,13 +618,24 @@ export function renderResponse(payload: VerifiedPayload) {
       [r.sourceUrl && `[Branch details](${r.sourceUrl})`,
         mapAction(r.title, r.address, r.postcode)].filter(Boolean).join(" · "),
     ].filter(Boolean).join("\n");
+    const districtGroups = new Map<string, CanonicalRecord[]>();
+    if (!state.area && !streets.length && !centres.length && !requestedClock && !ctx.coffeeDiscovery?.nowOnly) {
+      for (const record of records) {
+        const town = (record.address || "").match(/\b(Castleford|Pontefract|Ossett|Horbury|Normanton|Featherstone|Knottingley|Hemsworth|South Elmsall|Sandal|Stanley)\b/i)?.[1];
+        const key = town ? town.trim().split(" ").map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(" ")
+          : /\bWF1\s+\d[A-Z]{2}\b/i.test(record.address || "") ? "Wakefield (WF1)" : "Elsewhere in the district";
+        districtGroups.set(key, [...(districtGroups.get(key) || []), record]);
+      }
+    }
     const cards = centres.length > 1
       ? centres.map(centre => {
           const here = records.filter(r => foodCentreForBranch(r.title,r.address || "") === centre);
           return `**${centre}**\n` +
             (here.length ? here.map(renderCafe).join("\n\n") : "I couldn’t verify a matching branch in this centre.");
         }).join("\n\n")
-      : records.map(renderCafe).join("\n\n");
+      : districtGroups.size > 1
+        ? [...districtGroups].map(([label, picks]) => `**${label}**\n${picks.map(renderCafe).join("\n\n")}`).join("\n\n")
+        : records.map(renderCafe).join("\n\n");
     reply = records.length
       ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
       : ctx.strict
@@ -791,12 +802,18 @@ export function renderResponse(payload: VerifiedPayload) {
   text = text.trim();
   reply = text.replace(/\uE000(\d+)\uE001/g, (_, i) => links[+i]);
   if (question) reply += (reply ? "\n\n" : "") + question;
-  const followups = question ? [question] : [];
+  const followups = retrieval.provenance === "district-sport-guide-v1" && !state.constraints.sportGuide?.kind && !state.area
+    ? ["Pilates in Pontefract", "Where can I play padel?", "Find a running club"]
+    : retrieval.provenance === "district-food-guide-v1"
+      ? ["Coffee in Wakefield city centre", "Coffee in Ossett"]
+      : retrieval.provenance === "district-culture-guide-v1"
+        ? ["What’s on this week in Wakefield?"]
+        : question ? [question] : [];
   return {
     reply,
     sources: distinctSources(sources, records).slice(0, 8),
     followups,
-    live: !["guidance", "ack", "clarify", "clarify-events"].includes(mode),
+    live: retrieval.provenance === "district-sport-session-v1" || !["guidance", "ack", "clarify", "clarify-events"].includes(mode),
     verification: retrieval.provenance,
     pipelineVersion: "unified-v1",
   };

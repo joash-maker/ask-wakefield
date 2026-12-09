@@ -46,6 +46,26 @@ try{
   assert(r.sources.length>0,q);assert(r.sources.every(s=>s.url.startsWith('https://')),q);
   assert.equal(r.composedBy,'rules',q);
  }
+ const bare=await ask('Where can I play pickleball?');
+ assert.match(bare.reply,/Book a court[\s\S]*Thornes Park Stadium[\s\S]*Join a social game[\s\S]*Wakefield Pickleball Club/);
+ assert(bare.followups.includes('Social games'));
+ const social=await ask('Social games',bare);
+ assert.match(social.reply,/Minsthorpe Community College/);
+ assert.doesNotMatch(social.reply,/Featherstone Sports Complex|Thornes Park Stadium/);
+ for(const [q,found] of [
+   ['Where can I play tennis?',/Aspire@ThePark[\s\S]*Carr Lodge Park/],
+   ['Where can I play badminton?',/Lightwaves[\s\S]*Featherstone Sports Complex/],
+   ['Where can I play table tennis?',/Thornes Park Stadium[\s\S]*Lightwaves/],
+   ['Where can I play basketball?',/Lightwaves[\s\S]*full-hall basketball hire/],
+   ['Where can I play football?',/Indoor five-a-side hall hire[\s\S]*Outdoor 4G pitch/],
+   ['Where can I play cricket?',/Wakefield Thornes Cricket Club/],
+ ]) {
+   const a=await ask(q);assert.match(a.reply,found,q);assert.equal(a.verification,'district-activity-discovery-v1',q);
+ }
+ const unknown=await ask('Where can I play Quidditch?');
+ assert.equal(unknown.verification,'unverified-local-sport');
+ assert.match(unknown.reply,/haven’t found a verified place/);
+ assert.match(unknown.reply,/browse local sports and activities/);
  const paddle=await ask('Paddle clubs in Wakefield?');
  const clarify=await ask("I'm hoping to find any kind of kayak clubs or canoeing clubs in Wakefield district",paddle);
  assert.match(clarify.reply,/Knottingley Canoe Club/);

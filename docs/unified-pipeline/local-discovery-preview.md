@@ -5,3 +5,5 @@
 - Cricket, pickleball and paddlesports get distinct reviewed results, and the broad request spanning clubs, walking and community gets three sections. The signed follow-up keeps a relevant sport, town or named venue, but exits on a new topic. The guide never guarantees an available slot. “Padel” remains the separate racquet-sport route.
 - Event and place chips are visitor choices rather than duplicate assistant questions. Established council signposts and published event sourcing stay intact.
 - Regression coverage is in `tests/local-activities-discovery-checks.mjs`, alongside existing catalogue, continuity and browser entry-point tests.
+
+- “Where can I play…?” defaults to district-wide discovery without a named town. Reviewed racquet and basketball venues, plus social pickleball at Minsthorpe, are included. Unknown sports get an honest local-directory fallback, not a guessed club.

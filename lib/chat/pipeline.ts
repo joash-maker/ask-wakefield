@@ -61,6 +61,11 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   if (route === "optional" && (retrieval.mode === "clarify" || undatedEvents)) {
     const topic = await topicListingAnswer(question);
     if (topic) return { ...topic, state };
+    // A missing sports listing is not a cue for the general model to guess a
+    // ground, opening time or result outside the Wakefield district.
+    if (/^wher[ea] (?:can|could|do|should) (?:i|we) (?:go (?:and )?)?play\b/i.test(question.trim()))
+      return {...verifyAndRenderResponse({...retrieval,mode:"clarify",provenance:"unverified-local-sport"},state),composedBy:"rules",state:prev};
+
     const lost = await openAnswer(messages, prev, {
       lost: !undatedEvents && prev.topic !== "general",
       undated: undatedEvents,

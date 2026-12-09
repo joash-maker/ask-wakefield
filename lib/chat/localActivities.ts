@@ -1,13 +1,16 @@
 import type { ConversationState, TurnDelta } from "./types.ts";
 
-type Kind = "paddlesports" | "pickleball" | "cricket" | "walking" | "community" | "mixed";
+type Kind = "paddlesports" | "pickleball" | "tennis" | "badminton" | "table tennis" | "basketball" | "football" | "cricket" | "walking" | "community" | "mixed";
 type Visit = {detail:string, sourceUrl:string, lastVerified:string};
-type Entry = {name:string, area:string, sourceUrl:string, bookingUrl?:string, reason?:string, junior?:boolean, minAge?:number, indoor?:boolean, visit?:Visit};
-type ActivityQuery = {kind:Kind, area:string|null, focus:string|null, booking:boolean, firstVisit:boolean, indoor:boolean, outdoor:boolean, junior:boolean, age:number|null, freeOnly:boolean, timing:boolean, filter:boolean, more:boolean};
+type Entry = {name:string, area:string, sourceUrl:string, bookingUrl?:string, reason?:string, junior?:boolean, minAge?:number, indoor?:boolean, free?:boolean, social?:boolean, visit?:Visit};
+type ActivityQuery = {kind:Kind, area:string|null, focus:string|null, booking:boolean, firstVisit:boolean, indoor:boolean, outdoor:boolean, junior:boolean, age:number|null, freeOnly:boolean, timing:boolean, filter:boolean, more:boolean, social:boolean};
 
 const centre = "https://www.wakefield.gov.uk/sport-and-leisure/leisure-centres-and-facilities/";
 const racquet = "https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes/racquet-sports";
 const healthWalks="https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes/walking/walking-groups";
+const lightwaves="https://lightwaves.org.uk/facilities-prices/";
+const pitches=centre+"hiring-playing-fields-and-sports-pitches";
+const pickleballClub="https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes/active-through-football/atf-wakefield-pickleball-club";
 const reviewedOn="2026-12-09";
 
 // Reviewed source-backed directory. Programme information here is never a live slot,
@@ -22,6 +25,28 @@ const entries:Record<Exclude<Kind,"mixed">,Entry[]> = {
   {name:"Thornes Park Stadium",area:"Wakefield",sourceUrl:centre+"thornes-park-stadium",bookingUrl:racquet,indoor:true,reason:"Indoor court. A good starting point in Wakefield itself."},
   {name:"Featherstone Sports Complex",area:"Featherstone",sourceUrl:centre+"featherstone-sports-complex",bookingUrl:racquet,indoor:true,reason:"Another indoor option."},
   {name:"Aspire@ThePark",area:"Pontefract",sourceUrl:centre+"aspire-thepark/",bookingUrl:centre+"aspire-thepark/",reason:"Outdoor court at Pontefract Park."},
+  {name:"Wakefield Pickleball Club",area:"South Elmsall",sourceUrl:pickleballClub,social:true,reason:"Social play at Minsthorpe Community College. The Council lists it as welcoming to beginners; check the club’s page for its next session."},
+ ],
+ tennis:[
+  {name:"Aspire@ThePark",area:"Pontefract",sourceUrl:centre+"aspire-thepark/",bookingUrl:racquet,reason:"Outdoor tennis courts at Pontefract Park."},
+  {name:"Carr Lodge Park",area:"Horbury",sourceUrl:racquet,reason:"Public tennis courts listed by Wakefield Council."},
+  {name:"Walton Parish Recreation Ground",area:"Walton",sourceUrl:racquet,reason:"Another public tennis option listed by the Council."},
+ ],
+ badminton:[
+  {name:"Lightwaves Leisure & Community Centre",area:"Wakefield city centre",sourceUrl:lightwaves,bookingUrl:"https://lightwaves.org.uk/contact-us/",indoor:true,reason:"Indoor courts on Lower York Street. The venue lists equipment hire."},
+  {name:"Featherstone Sports Complex",area:"Featherstone",sourceUrl:centre+"featherstone-sports-complex",bookingUrl:racquet,indoor:true,reason:"The Council lists four indoor badminton courts."},
+ ],
+ "table tennis":[
+  {name:"Thornes Park Stadium",area:"Wakefield",sourceUrl:racquet,indoor:true,free:true,reason:"The Council describes free drop-in tables when the facility is open, with equipment provided."},
+  {name:"Lightwaves Leisure & Community Centre",area:"Wakefield city centre",sourceUrl:lightwaves,bookingUrl:"https://lightwaves.org.uk/contact-us/",indoor:true,reason:"The venue lists table hire and equipment hire."},
+ ],
+ basketball:[
+  {name:"Lightwaves Leisure & Community Centre",area:"Wakefield city centre",sourceUrl:lightwaves,bookingUrl:"https://lightwaves.org.uk/contact-us/",indoor:true,reason:"The venue lists full-hall basketball hire. Enquire directly if you want to book."},
+ ],
+ football:[
+  {name:"Lightwaves Leisure & Community Centre",area:"Wakefield city centre",sourceUrl:lightwaves,bookingUrl:"https://lightwaves.org.uk/contact-us/",indoor:true,reason:"Indoor five-a-side hall hire."},
+  {name:"Aspire@ThePark",area:"Pontefract",sourceUrl:pitches,bookingUrl:pitches,reason:"Outdoor 4G pitch listed for hire by Wakefield Council."},
+  {name:"Featherstone Sports Complex",area:"Featherstone",sourceUrl:pitches,bookingUrl:pitches,reason:"Outdoor 3G pitch listed for hire by Wakefield Council."},
  ],
  cricket:[
   {name:"Wakefield Thornes Cricket Club",area:"Wakefield",sourceUrl:"https://www.ycspl.co.uk/clubs-grounds/clubs-grounds-sprotbrough-worsborough-bridge/",reason:"The league lists senior, women’s and junior cricket at its Field Lane ground.",junior:true},
@@ -45,9 +70,14 @@ const entries:Record<Exclude<Kind,"mixed">,Entry[]> = {
 const kinds:[Exclude<Kind,"mixed">,RegExp][]=[
  ["paddlesports",/\b(?:kayak(?:s|ing)?|canoe(?:s|ing)?|paddlesports?|stand[ -]up paddle(?:boarding)?|paddle[ -]?board(?:s|ing)?|sup(?: clubs?| sessions?| lessons?)?|paddle clubs?|paddling (?:clubs?|sessions?)|where.{0,30}paddl(?:e|ing))\b/i],
  ["pickleball",/\b(?:pickle[ -]?ball|pickelball|pic[ck]leball)\b/i],
+ ["table tennis", /\b(?:table[ -]tennis|ping[ -]?pong)\b/i],
+ ["tennis", /\btennis\b/i],
+ ["badminton", /\b(?:badminton|badmington)\b/i],
+ ["basketball", /\bbasketball\b/i],
+ ["football", /\b(?:play football|football pitches?|(?:five|5)[ -]a[ -]side)\b/i],
  ["cricket",/\b(?:cricket|criket)\b/i],
 ];
-const areas=["Wakefield city centre","Wakefield itself","South Elmsall","Calder Grove","Castleford","Pontefract","Featherstone","Knottingley","Normanton","Ackworth","Ossett","Horbury","Hemsworth","Sandal","Stanley","Westgate","Wood Street","Kirkgate"];
+const areas=["Wakefield city centre","Wakefield itself","South Elmsall","Calder Grove","Castleford","Pontefract","Featherstone","Knottingley","Normanton","Ackworth","Ossett","Horbury","Hemsworth","Walton","Sandal","Stanley","Westgate","Wood Street","Kirkgate"];
 const outside=/\b(?:in|near|around|across|about) (?:leeds|bradford|huddersfield|barnsley|dewsbury|sheffield|york|kirklees)\b/i;
 const handoff = /\b(?:parking|where (?:can|should) (?:i|we) park|bus|train|coffee|cafe|café|restaurants?|weather|what.s on|festival|bins?|tax|road closures)\b/i;
 const localContext=/\b(?:clubs?|groups?|courts?|sessions?|training|join|play|find|where|wakefield|beginner|in|near)\b/i;
@@ -63,12 +93,13 @@ export function localActivitiesDelta(q:string,previous:ConversationState):TurnDe
  const prior:ActivityQuery|undefined=previous.topic==="activities"?previous.constraints.localActivities:undefined;
  const area=areas.find(a=>isArea(q,a));
  const district=/\b(?:wakefield district|whole district|across the district|anywhere in wakefield)\b/i.test(q);
- const namedPair=[...aliases.entries()].find(([name])=>q.toLowerCase().includes(name));
- const named=namedPair?.[1];
- const namedKind=named?Object.entries(entries).find(([,rows])=>rows.includes(named))?.[0] as Kind|undefined:undefined;
  const mention=kinds.find(([,re])=>re.test(q))?.[0];
+ const candidateKind=mention || prior?.kind;
+ const candidates=candidateKind&&candidateKind!=="mixed"?entries[candidateKind]:[...aliases.values()];
+ const named=candidates.find(e=>q.toLowerCase().includes(e.name.toLowerCase()));
+ const namedKind=named?Object.entries(entries).find(([,rows])=>rows.includes(named))?.[0] as Kind|undefined:undefined;
  const racket=/\b(?:padel|paddle tennis)\b/i.test(q);
- const active:Kind|undefined=namedKind||(!racket&&mention&&(localContext.test(q)||q.split(/\s+/).length<=2)?mention:undefined)
+ const active:Kind|undefined=(!racket&&mention&&(localContext.test(q)||q.split(/\s+/).length<=2)?mention:undefined)||(!racket&&!prior?namedKind:undefined)
   ||(community.test(q)&&mixed.test(q)?"mixed":community.test(q)&&!/\b(?:dad matters|parent support|support groups?)\b/i.test(q)?"community":undefined)
   ||(/^(?:find (?:me )?|show (?:me )?)?(?:local )?walking groups?[?.!]*$/i.test(q)?"walking":undefined);
  const booking=/\b(?:book(?:ing)?|join(?:ing)?|sign up|contact|reserve)\b/i.test(q);
@@ -81,8 +112,9 @@ export function localActivitiesDelta(q:string,previous:ConversationState):TurnDe
  const freeOnly=/\bfree\b/i.test(q);
  const narrowing=/\b(?:free|how much|prices?|cost|fees?|outdoor|girls?|women|adults? only|wheelchair|accessible)\b/i.test(q);
  const outsideDistrict=outside.test(q);
+ const social=/\b(?:social(?: games?| sessions?| play)?|play(?:ing)? solo|drop[ -]in|join a (?:game|group))\b/i.test(q);
  const more=/^(?:any (?:others?|more)|what else|anything else|more options)[?.!]*$/i.test(q);
- const constraint=Boolean(area||district||booking||firstVisit||timing||junior||indoor||outdoor||age||narrowing||outsideDistrict);
+ const constraint=Boolean(area||district||booking||firstVisit||timing||junior||indoor||outdoor||age||narrowing||social||outsideDistrict);
  const bareBooking=/^(?:(?:where|how) (?:can|do) (?:i|we) (?:book|join)|booking|book( it)?|how much|first session|what should (?:i|we) bring)(?:[?!.]+)?$/i.test(q);
  const sensibleFollow=prior&&!racket&&(more||(constraint&&short.test(q))||bareBooking||/^(?:what happens|what should|what do i need|does it|do i need).{0,62}[?.!]*$/i.test(q)&&firstVisit||/^(?:are there |any |what about |how about |how much |which ).{1,65}[?.!]*$/i.test(q)&&constraint&&!/\b(?:cinemas?|museums?|galleries|statues|dramas?|library|schools?|playgrounds?|restaurants?|shows?)\b/i.test(q));
  const kind=active||(sensibleFollow?prior?.kind:undefined);
@@ -90,7 +122,7 @@ export function localActivitiesDelta(q:string,previous:ConversationState):TurnDe
  const same=prior?.kind===kind;
  const priorArea=same&&!district?prior?.area:null;
  const scope=(area==="Wakefield itself"?"Wakefield":area)??priorArea??null;
- const plan:ActivityQuery={kind,area:outsideDistrict?"outside":scope,focus:named?.name??(same&&!area&&!district?prior?.focus??null:null),booking,firstVisit,indoor:indoor||(same&&!area&&!outdoor&&!!prior?.indoor),outdoor:outdoor||(same&&!area&&!indoor&&!!prior?.outdoor),junior:junior||(same&&!area&&!!prior?.junior),age:age?+age:same?prior?.age??null:null,freeOnly:freeOnly||(same&&!area&&!!prior?.freeOnly),timing,filter:narrowing&&!freeOnly&&!outdoor,more};
+ const plan:ActivityQuery={kind,area:outsideDistrict?"outside":scope,focus:named?.name??(same&&!area&&!district?prior?.focus??null:null),booking,firstVisit,indoor:indoor||(same&&!area&&!outdoor&&!!prior?.indoor),outdoor:outdoor||(same&&!area&&!indoor&&!!prior?.outdoor),junior:junior||(same&&!area&&!!prior?.junior),age:age?+age:same?prior?.age??null:null,freeOnly:freeOnly||(same&&!area&&!!prior?.freeOnly),timing,filter:narrowing&&!freeOnly&&!outdoor,more,social:social||(same&&!area&&!booking&&!!prior?.social)};
  return {question:q,topic:"activities",operation:"discover",newTopic:!same,area:plan.area,requirements:{localActivities:plan}};
 }
 
@@ -98,11 +130,12 @@ const markdownLink=(label:string,url:string)=>"["+label+"]("+url+")";
 const nameLink=(e:Entry)=>markdownLink(e.name,e.sourceUrl);
 const render=(e:Entry,booking:boolean)=>"- "+nameLink(e)+" · "+e.area+"."+(e.reason?" "+e.reason:"")+(booking&&e.bookingUrl&&e.bookingUrl!==e.sourceUrl?" "+markdownLink("Booking information",e.bookingUrl)+".":"");
 const source=(e:Entry)=>({title:e.name,url:e.sourceUrl});
-const labels:Record<Kind,string>={paddlesports:"paddlesports clubs",pickleball:"pickleball courts",cricket:"cricket clubs",walking:"walking groups",community:"community groups",mixed:"clubs and groups"};
+const labels:Record<Kind,string>={paddlesports:"paddlesports clubs",pickleball:"pickleball options",tennis:"tennis courts",badminton:"badminton courts","table tennis":"table tennis venues",basketball:"basketball venues",football:"football pitches",cricket:"cricket clubs",walking:"walking groups",community:"community groups",mixed:"clubs and groups"};
 function chipOptions(plan:ActivityQuery) {
  if(plan.kind==="mixed")return ["Find a walking group","Find community groups","What cricket clubs are there?"];
  if(plan.kind==="paddlesports")return plan.firstVisit?["Where can I book?","Any in South Elmsall?"]:["What happens at a first session?","Where can I book?"];
- if(plan.kind==="pickleball")return plan.booking?["Any indoor courts?","Any in Pontefract?"]:["Where can I book?","Any indoor courts?"];
+ if(plan.kind==="pickleball")return plan.booking?["Any indoor courts?","Any in Pontefract?"]:["Where can I book?","Any indoor courts?","Social games"];
+ if(["tennis","badminton","table tennis","basketball","football"].includes(plan.kind)&&!plan.booking)return ["Where can I book?"];
  if(plan.kind==="cricket")return plan.junior?["Any in Ossett?"]:["Any junior cricket clubs?","Any in Ossett?"];
  return [];
 }
@@ -121,9 +154,12 @@ export function localActivitiesAnswer(plan:ActivityQuery) {
  let rows=entries[plan.kind];
  const selected=plan.focus?rows.find(e=>e.name===plan.focus):null;
  if(selected)rows=[selected];
- else if(plan.area)rows=rows.filter(e=>e.area===plan.area || ((plan.kind==="community"||plan.kind==="walking")&&e.area==="Wakefield district"));
+ else if(plan.area)rows=rows.filter(e=>e.area===plan.area || (plan.area==="Wakefield"&&e.area==="Wakefield city centre") || ((plan.kind==="community"||plan.kind==="walking")&&e.area==="Wakefield district"));
  if(plan.indoor)rows=rows.filter(e=>e.indoor);
+ if(plan.kind==="pickleball"&&plan.social)rows=rows.filter(e=>e.social);
+ else if(plan.kind==="pickleball"&&plan.booking&&rows.some(e=>!e.social))rows=rows.filter(e=>!e.social);
  if(plan.outdoor&&plan.kind==="pickleball")rows=rows.filter(e=>!e.indoor);
+ if(plan.freeOnly&&plan.kind==="table tennis")rows=rows.filter(e=>e.free);
  if(plan.freeOnly&&plan.kind==="paddlesports")rows=rows.filter(e=>e.visit&&/free/.test(e.visit.detail));
  if(plan.age!=null)rows=rows.filter(e=>e.minAge==null||plan.age!>=e.minAge);
  if(plan.junior&&plan.kind==="cricket")rows=rows.filter(e=>e.junior);
@@ -132,8 +168,11 @@ export function localActivitiesAnswer(plan:ActivityQuery) {
   return result("I haven’t verified "+labels[plan.kind]+(plan.area?" in "+plan.area:" matching that request")+". "+markdownLink("Check the activity directory",directory)+", or try another town in the Wakefield district.",[{title:"Activity directory",url:directory}],[]);
  }
  const scope=plan.area?" in "+plan.area:" across the Wakefield district";
- const heading=selected?"**"+selected.name+"**":plan.kind==="pickleball"&&!plan.area?"Yes. Here are pickleball courts"+scope+".":"Here are "+labels[plan.kind]+scope+".";
- const tail=plan.timing?"I haven’t checked availability for that time. Check directly before travelling.":(plan.filter||plan.freeOnly&&plan.kind!=="paddlesports"||plan.outdoor&&plan.kind!=="pickleball"||plan.age!=null)?"I haven’t verified that requirement. Check with the provider before booking.":plan.kind==="pickleball"?"Use the "+markdownLink("Aspire racquet sports timetable and booking guide",racquet)+" to check prices and available slots.":plan.kind==="cricket"?"Check directly about training, fees and places before joining.":"Check the provider’s page for current dates and places.";
+ const heading=selected?"**"+selected.name+"**":"Here are "+labels[plan.kind]+scope+".";
+ const tail=plan.timing?"I haven’t checked availability for that time. Check directly before travelling.":(plan.filter||plan.freeOnly&&!["paddlesports","table tennis"].includes(plan.kind)||plan.outdoor&&plan.kind!=="pickleball"||plan.age!=null)?"I haven’t verified that requirement. Check with the provider before booking.":plan.kind==="pickleball"&&!plan.social?"For Aspire courts, use the "+markdownLink("Aspire racquet sports timetable and booking guide",racquet)+" to check prices and available slots.":plan.kind==="cricket"?"Check directly about training, fees and places before joining.":"Check the provider’s page for current dates and places.";
  const details=plan.kind==="paddlesports"&&(!plan.junior||plan.firstVisit||plan.freeOnly)?rows.filter(e=>e.visit?.lastVerified&&e.visit.sourceUrl).map(e=>"**What to expect at a first session: "+e.name+"**\n"+e.visit!.detail+" "+markdownLink("Club taster information",e.visit!.sourceUrl)+"."):[];
- return result([heading,rows.map(e=>render(e,plan.booking)).join("\n"),...details,tail].join("\n\n"),[...rows.map(source),...rows.flatMap(e=>plan.booking&&e.bookingUrl?[{title:e.name+" booking information",url:e.bookingUrl}]:[]),...(plan.kind==="pickleball"?[{title:"Aspire racquet sports",url:racquet}]:[])]);
+ const picks=plan.kind==="pickleball"&&rows.some(e=>e.social)&&rows.some(e=>!e.social)
+   ? ["**Book a court**\n"+rows.filter(e=>!e.social).map(e=>render(e,plan.booking)).join("\n"),"**Join a social game**\n"+rows.filter(e=>e.social).map(e=>render(e,plan.booking)).join("\n")].join("\n\n")
+   : rows.map(e=>render(e,plan.booking)).join("\n");
+ return result([heading,picks,...details,tail].join("\n\n"),[...rows.map(source),...rows.flatMap(e=>plan.booking&&e.bookingUrl?[{title:e.name+" booking information",url:e.bookingUrl}]:[]),...(plan.kind==="pickleball"?[{title:"Aspire racquet sports",url:racquet}]:[])]);
 }

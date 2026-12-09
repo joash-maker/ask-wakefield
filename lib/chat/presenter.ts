@@ -779,7 +779,9 @@ export function renderResponse(payload: VerifiedPayload) {
         " These branches list dine-in service. I haven’t checked whether a table is free.";
     question = "Would you like to adjust the time or look for another option?";
   } else if (mode === "clarify") {
-    reply = retrieval.provenance === "incomplete-local-question"
+    reply = retrieval.provenance === "unverified-local-sport"
+      ? "I haven’t found a verified place to play that in the Wakefield district. You can [browse local sports and activities](https://www.askwakefield.co.uk/activities?category=sport), or try another sport or town."
+      : retrieval.provenance === "incomplete-local-question"
       ? "What would you like to find, and is there a part of the Wakefield district that suits you?"
       : "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
     sources.push({title:"Wakefield Council",url:"https://www.wakefield.gov.uk/"});
@@ -824,7 +826,8 @@ export function renderResponse(payload: VerifiedPayload) {
   text = text.trim();
   reply = text.replace(/\uE000(\d+)\uE001/g, (_, i) => links[+i]);
   if (question) reply += (reply ? "\n\n" : "") + question;
-  const followups = Array.isArray(ctx.choiceChips) ? ctx.choiceChips
+  const followups = retrieval.provenance === "unverified-local-sport" ? ["What sports are available?", "Where can I play pickleball?"]
+    : Array.isArray(ctx.choiceChips) ? ctx.choiceChips
     : mode === "event-list" && question
       ? [...(state.dateRange && ["this-week","next-week","weekend"].includes(state.dateRange.kind) && !state.weekday ? ["What about Saturday?"] : []),
          ...(!state.freeOnly ? ["Free events only"] : []),

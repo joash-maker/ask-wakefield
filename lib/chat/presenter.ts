@@ -779,7 +779,7 @@ export function renderResponse(payload: VerifiedPayload) {
         " These branches list dine-in service. I haven’t checked whether a table is free.";
     question = "Would you like to adjust the time or look for another option?";
   } else if (mode === "clarify") {
-    reply = /^where (?:can|do|should) (?:i|we)(?:\s+etc)?[?!. ]*$/i.test(state.question)
+    reply = retrieval.provenance === "incomplete-local-question"
       ? "What would you like to find, and is there a part of the Wakefield district that suits you?"
       : "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
     sources.push({title:"Wakefield Council",url:"https://www.wakefield.gov.uk/"});

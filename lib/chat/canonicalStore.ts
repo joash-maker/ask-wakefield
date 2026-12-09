@@ -1649,6 +1649,7 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (delta.requirements?.incompleteWhere) return base([], "clarify", "incomplete-local-question",{recordsReplace:false});
   if (delta.requirements?.trustAside) {
     const trust = trustAnswer(state.question, state);
     if (trust) return guidance(trust)!;

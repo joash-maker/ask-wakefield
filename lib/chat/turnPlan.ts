@@ -24,6 +24,9 @@ export async function planTurn(
   // food search. A brief civic question can be an aside in the same chat.
   if (trustAnswer(question.trim(),previous))
     return {route:"local",delta:{question,operation:"clarify",requirements:{trustAside:true}},state:{...previous,question}};
+  const whatWhere=question.trim().replace(/\bwhare\b/gi,"where");
+  if (/^where (?:can|do|should) (?:i|we)(?:\s+etc)?[?!. ]*$/i.test(whatWhere))
+    return {route:"local",delta:{question:whatWhere,operation:"clarify",requirements:{trustAside:true,incompleteWhere:true}},state:{...previous,question:whatWhere}};
   const delta = applyVenueScope(question,await extractIntentAndDelta(question, previous, messages),previous);
   const state = mergeConversationState(previous, delta);
   const q = question.trim();

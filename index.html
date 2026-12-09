@@ -249,6 +249,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .district-footer-bottom{grid-template-columns:2fr 2fr;border-top:1px solid #c4d0c0;margin-top:25px;padding-top:17px;font-size:12px}
 @media(max-width:600px){
  .editorial-hero .hero-bg{background-image:url('/images/wakefield-from-sandal-mobile.webp');background-position:center 48%}
+ .editorial-hero .hero-badge{display:block;position:static;width:fit-content;margin:7px 0 0;padding:3px 7px;background:#102920;border:1px solid #e1e8dd80;color:#fff;font-size:11px;line-height:1.25;letter-spacing:.01em}
+ .mobile-nav{background:#fffdf9}
  .editorial-hero .hero-overlay{background:linear-gradient(90deg,#102920f0,#1029209c)}
  .discover-grid .discover-card{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;padding:14px;gap:12px}
  .district-footer.public-footer{margin-top:38px;padding-top:24px}
@@ -299,11 +301,11 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 <section class="hero editorial-hero">
   <div class="hero-bg"></div>
   <div class="hero-overlay"></div>
-  <div class="hero-badge">Not an official council service</div>
   <div class="hero-content">
     <div class="hero-left">
       <div class="hero-eyebrow">Wakefield · Pontefract · Castleford · and beyond</div>
       <h1 class="hero-title">Your district.<br/> A little <em>closer.</em></h1>
+      <div class="hero-badge">Not an official council service</div>
       <p class="hero-desc">Find a day out. Discover your next coffee spot. Get help with everyday local questions. One place to start, wherever you are in the district.</p>
       <div class="hero-actions">
         <a class="hero-cta" href="#assistant">Ask a local question</a>
@@ -445,8 +447,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     </button>
 
     <a class="discover-card" href="/activities?category=after-school">
-      <div class="discover-art graphic" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="19" r="7"/><circle cx="42" cy="30" r="5"/><path d="M11 50v-3c0-9 5-14 13-14 5 0 9 2 11 6m-1 11c0-7 3-11 8-11s8 4 8 11"/></svg></div>
-      <div class="discover-body"><div class="discover-label">Children &amp; parents</div><div class="discover-name">Families</div><div class="discover-copy">Days out, after-school activities, kids' clubs, free ideas and family support.</div><div class="discover-link"><span>Browse activities</span><span>→</span></div></div>
+      <div class="discover-art graphic" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m33 9 18 19-18 14-17-14L33 9Zm0 0v33m-17-14h35M33 42c-1 8-13 2-13 11m2-6-5-3m9 2 3 5"/></svg></div>
+      <div class="discover-body"><div class="discover-label">Children &amp; parents</div><div class="discover-name">Families</div><div class="discover-copy">Days out, after-school activities, kids' clubs, free ideas and family support.</div><div class="discover-link"><span>Find family activities</span><span>→</span></div></div>
     </a>
 
     <button class="discover-card" type="button" onclick="askFromDiscover('Recommend food and coffee in Wakefield. I can tell you the area, budget, occasion or type of food I want.')">
@@ -458,7 +460,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <div class="discover-art graphic sport" aria-hidden="true">
         <svg viewBox="0 0 64 64" fill="none"><circle cx="38" cy="10" r="5" stroke="currentColor" stroke-width="3"/><path d="M31 20l9 7 8-3M31 20l-8 11 9 7M40 27l-7 11-12 9M33 38l10 7 7 10" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 52h18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
       </div>
-      <div class="discover-body"><div class="discover-label">Move &amp; play</div><div class="discover-name">Sports &amp; Fitness</div><div class="discover-copy">Gyms, swimming, padel, running, cricket, walking and activities for all abilities.</div><div class="discover-link"><span>Browse activities</span><span>→</span></div></div>
+      <div class="discover-body"><div class="discover-label">Move &amp; play</div><div class="discover-name">Sports &amp; Fitness</div><div class="discover-copy">Gyms, swimming, padel, running, cricket, walking and activities for all abilities.</div><div class="discover-link"><span>Find sports near you</span><span>→</span></div></div>
     </a>
 
     <a class="discover-card" href="/activities?category=community">
@@ -468,12 +470,12 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
       <div class="discover-body"><div class="discover-label">Meet &amp; belong</div><div class="discover-name">Clubs &amp; Community</div><div class="discover-copy">Local clubs, walking groups, community organisations, volunteering and parent support.</div><div class="discover-link"><span>Browse groups</span><span>→</span></div></div>
     </a>
 
-    <button class="discover-card" type="button" onclick="askFromDiscover('Where can I find Wakefield Council services?')">
+    <a class="discover-card" href="https://www.wakefield.gov.uk/">
       <div class="discover-art graphic services" aria-hidden="true">
         <svg viewBox="0 0 64 64" fill="none"><path d="M32 56s17-15 17-31a17 17 0 10-34 0c0 16 17 31 17 31z" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="25" r="6" stroke="currentColor" stroke-width="3"/></svg>
       </div>
-      <div class="discover-body"><div class="discover-label">Practical Wakefield</div><div class="discover-name">Council Services</div><div class="discover-copy">Go to Wakefield Council for bins, council tax, permits and reporting a problem.</div><div class="discover-link"><span>Find the official website</span><span>→</span></div></div>
-    </button>
+      <div class="discover-body"><div class="discover-label">Practical Wakefield</div><div class="discover-name">Council Services</div><div class="discover-copy">Go to Wakefield Council for bins, council tax, permits and reporting a problem.</div><div class="discover-link"><span>Visit Wakefield Council</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12 12 4M6 4h6v6"/></svg></div></div>
+    </a>
   </div>
 </section>
 
@@ -554,7 +556,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
   </div>
   <div class="district-footer-bottom">
     <p>Built by <a href="https://mediahubink.com">Mediahubink Limited</a> · <a href="mailto:hello@mediahubink.com">hello@mediahubink.com</a><br/>Company No. 17218602 · Registered in England &amp; Wales<br/>Registered office: 7 Tileyard North, Wakefield WF1 5FY</p>
-    <div><p>Hero: <a href="https://commons.wikimedia.org/wiki/File:Wakefield-1.jpg">Wakefield from Sandal Castle</a> by Tim Green, 2009. Cropped and resized, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.</p><a href="/admin/listings" rel="nofollow">Admin</a></div>
+    <div><p>Hero: <a href="https://commons.wikimedia.org/wiki/File:Wakefield-1.jpg">Wakefield from Sandal Castle</a> by Tim Green, 2009. Cropped and resized, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.</p></div>
   </div>
 </footer>
 

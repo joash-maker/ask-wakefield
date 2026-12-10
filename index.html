@@ -176,6 +176,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .chat-credit p+p{margin-top:3px}
 #chatActionStatus{font-weight:600}
 .welcome-row{display:flex;align-items:flex-start;gap:8px}.welcome-stalk{flex:0 0 24px;display:block;margin-top:3px;object-fit:contain}
+.msg-actions{flex-wrap:wrap;align-items:center}.answer-rating{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.answer-rating button,.answer-rating select{font:inherit;font-size:13px;min-height:44px;max-width:100%;padding:5px 10px;border:1px solid #a45a75;border-radius:8px;background:#fff;color:#65213d}.answer-rating button:focus-visible,.answer-rating select:focus-visible{outline:3px solid #94163f;outline-offset:2px}.answer-rating button:disabled{opacity:.65;cursor:default}.rating-reasons:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;width:100%}.rating-note{color:#64525c;font-size:13px}.rating-note:empty{display:none}
 </style>
 
 <!-- Vercel Web Analytics -->
@@ -673,6 +674,13 @@ function restoreChat() {
       });
     };
   });
+  msgsEl.querySelectorAll('.answer-rating[data-busy]').forEach(function(group) {
+    delete group.dataset.busy;
+    if(!group.dataset.sent) {
+      group.querySelectorAll('button,select').forEach(function(el){el.disabled=false;});
+      group.querySelector('.rating-note').textContent='Feedback wasn’t saved. Please try again.';
+    }
+  });
   msgsEl.querySelectorAll('.followup-chips').forEach(function(container) {
     container.querySelectorAll('.fu-chip').forEach(function(btn) {
       btn.onclick = function() { if (isSending || !navigator.onLine) return; container.remove(); sendMessage(btn.textContent); };
@@ -680,6 +688,109 @@ function restoreChat() {
   });
   msgsEl.scrollTop = msgsEl.scrollHeight;
 }
+
+// The reply token signs only a broad topic, outcome and single-answer ID.
+var ratingReasons = [
+  ['did_not_answer','Didn’t answer my question'],
+  ['wrong_detail','A detail was wrong'],
+  ['missing_option','Something local was missing'],
+  ['source_link','A source link was wrong'],
+  ['other','Something else']
+];
+
+function postRating(token, vote, reason) {
+  var body = {token:token, vote:vote};
+  if (reason) body.reason = reason;
+  return fetch('/api/chat-quality', {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+    credentials:'same-origin',referrerPolicy:'no-referrer',keepalive:vote==='shown',
+    signal:typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : undefined
+  }).then(function(r) {
+    if (!r.ok) throw Error('not saved');
+    return r.json();
+  });
+}
+
+function addAnswerRating(actions, quality) {
+  if (!quality || !/^(demo|record)$/.test(quality.mode) || !/^[\w-]+\.[\w-]{43}$/.test(quality.token)) return;
+  var group=document.createElement('div');
+  group.className='answer-rating';
+  group.dataset.mode=quality.mode;
+  group.dataset.token=quality.token;
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','Rate this answer');
+  function button(label, action, target) {
+    var b=document.createElement('button');
+    b.type='button';
+    b.textContent=label;
+    b.dataset.ratingAction=action;
+    target.appendChild(b);
+    return b;
+  }
+  button('Helpful','helpful',group);
+  var wrong=button('Something wrong?','show-reasons',group);
+  wrong.setAttribute('aria-expanded','false');
+  var options=document.createElement('div');
+  options.className='rating-reasons';
+  options.hidden=true;
+  var select=document.createElement('select');
+  select.setAttribute('aria-label','What was wrong with this answer?');
+  var blank=new Option('Pick a reason (optional)','');
+  select.appendChild(blank);
+  ratingReasons.forEach(function(r){select.appendChild(new Option(r[1],r[0]));});
+  options.appendChild(select);
+  button('Send feedback','report',options);
+  button('Cancel','cancel',options);
+  group.appendChild(options);
+  var status=document.createElement('span');
+  status.className='rating-note';
+  status.setAttribute('role','status');
+  if(quality.mode==='demo') status.textContent='Preview only. Feedback isn’t saved.';
+  group.appendChild(status);
+  actions.appendChild(group);
+  if(quality.mode==='record') postRating(quality.token,'shown').catch(function(){});
+}
+
+msgsEl.addEventListener('click',function(e) {
+  var button=e.target.closest('button[data-rating-action]');
+  if(!button) return;
+  var group=button.closest('.answer-rating');
+  if(!group || group.dataset.sent || group.dataset.busy) return;
+  var action=button.dataset.ratingAction;
+  var options=group.querySelector('.rating-reasons');
+  var wrong=group.querySelector('[data-rating-action="show-reasons"]');
+  var select=options.querySelector('select');
+  var status=group.querySelector('.rating-note');
+  if(action==='show-reasons' || action==='cancel') {
+    options.hidden=action==='cancel';
+    wrong.setAttribute('aria-expanded',String(!options.hidden));
+    (options.hidden ? wrong : select).focus();
+    return;
+  }
+  var vote=action==='helpful'?'helpful':'not_helpful';
+  var buttons=group.querySelectorAll('button,select');
+  var demo=group.dataset.mode==='demo';
+  group.dataset.busy='1';
+  buttons.forEach(function(el){el.disabled=true;});
+  status.textContent='Sending feedback…';
+  var sending=demo?Promise.resolve({preview:true}):postRating(group.dataset.token,vote,vote==='not_helpful'?(select.value||'other'):undefined);
+  sending.then(function(result) {
+    if(!(demo?result.preview:result.saved)) throw Error('not saved');
+    group.dataset.sent='1';
+    options.hidden=true;
+    wrong.setAttribute('aria-expanded','false');
+    status.textContent=demo?'Test feedback received. Nothing was saved.':'Thanks. Your feedback was saved.';
+    status.tabIndex=-1;
+    status.focus({preventScroll:true});
+  }).catch(function() {
+    status.textContent='Feedback wasn’t saved. Please try again.';
+    buttons.forEach(function(el){el.disabled=false;});
+    button.focus({preventScroll:true});
+  }).finally(function() {
+    delete group.dataset.busy;
+    saveChat();
+  });
+});
 
 // FORMAT
 function fmt(t) {
@@ -999,6 +1110,7 @@ function sendMessage(override) {
         });
       };
       acts.appendChild(copyBtn);
+      addAnswerRating(acts, data.quality);
       bWrap.appendChild(acts);
 
       renderSources(data.sources, bWrap, data.live === true);

@@ -1,3 +1,4 @@
+import { createQualityToken, qualityMode } from "../lib/chat/quality.js";
 import { runChatPipeline } from "../lib/chat/runtime.js";
 import {
   attachState,
@@ -43,9 +44,11 @@ export default async function handler(req, res) {
     });
   const previous = readConversationState(req);
   try {
-    const result = await runChatPipeline(messages, previous);
+    const {qualityOutcome,...result} = await runChatPipeline(messages, previous);
     const stateToken = attachState(res, result.state);
-    return res.status(200).json({ ...result, stateToken });
+    const mode = qualityMode();
+    const token = createQualityToken(result.state?.topic, qualityOutcome, {mode});
+    return res.status(200).json({ ...result, stateToken, ...(token ? {quality:{token,mode}}:{}) });
   } catch (error) {
     console.error("Unified chat pipeline failed:", error.message);
     return res.status(503).json({

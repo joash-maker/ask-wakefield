@@ -228,7 +228,11 @@ export function renderResponse(payload: VerifiedPayload) {
       : state.includeCategories.includes("midnight-mass") ? "Midnight Mass or Midnight Communion services" : null;
     if (serviceLabel) {
       const place = ctx.scopedVenue?.name || state.area;
-      if (records.length) reply = "Here are the " + serviceLabel + " I could verify.\n\n" + reply;
+      if (records.length) {
+        reply = "Here are the " + serviceLabel + " I found in parish listings.\n\n" + reply;
+        if (records.some(r=>r.fields.parser === "reviewed-christmas-service"))
+          reply += "\n\nI couldn’t recheck every parish page just now. Some times were last checked on 10 December. Confirm on the organiser’s page before travelling.";
+      }
       else {
         const period=state.dateRange;
         const dates=period ? " for " + (period.start===period.end ? dateLabel(period.start) : dateLabel(period.from)+" to "+dateLabel(period.end)) : "";

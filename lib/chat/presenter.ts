@@ -208,6 +208,7 @@ export function renderResponse(payload: VerifiedPayload) {
             : state.dateRange,
           {
             musicOnly: state.includeCategories.includes("music"),
+            carols: state.includeCategories.includes("carols"),
             cityCards: (state.area === "Wakefield city centre" || ctx.datedDistrictCards) && !!(state.weekday || state.dateRange.kind === "day"),
             showPrice: priceAsked || (state.family && state.freeOnly),
             showFamilyAge: state.family,
@@ -787,12 +788,14 @@ export function renderResponse(payload: VerifiedPayload) {
         " These branches list dine-in service. I haven’t checked whether a table is free.";
     question = "Would you like to adjust the time or look for another option?";
   } else if (mode === "clarify") {
+    const sportsDirectory = "https://www.askwakefield.co.uk/activities?category=sport";
     reply = retrieval.provenance === "unverified-local-sport"
-      ? "I haven’t found a verified place to play that in the Wakefield district. You can [browse local sports and activities](https://www.askwakefield.co.uk/activities?category=sport), or try another sport or town."
+      ? "I haven’t found a verified place to play that in the Wakefield district. You can [browse local sports and activities](" + sportsDirectory + "), or try another sport or town."
       : retrieval.provenance === "incomplete-local-question"
       ? "What would you like to find, and is there a part of the Wakefield district that suits you?"
-      : "I couldn’t match that to a local answer. Try a venue or town name, say what you’re looking for, or check [Wakefield Council](https://www.wakefield.gov.uk/) for a council service.";
-    sources.push({title:"Wakefield Council",url:"https://www.wakefield.gov.uk/"});
+      : "I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.";
+    if (retrieval.provenance === "unverified-local-sport")
+      sources.push({title:"Ask Wakefield sports and activities",url:sportsDirectory});
   } else {
     reply =
       state.topic === "events"

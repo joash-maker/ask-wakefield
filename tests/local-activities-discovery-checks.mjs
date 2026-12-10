@@ -97,6 +97,8 @@ try{
  process.env.AI_OPEN_CHAT_ENABLED='true';process.env.ANTHROPIC_API_KEY='fixture-must-not-call';
  const random=await runChatPipeline([{role:'user',content:'Whare can I?'}]);
  assert.equal(random.verification,'incomplete-local-question');
+ assert.deepEqual(random.sources,[]);
+ assert.doesNotMatch(random.reply,/Wakefield Council/);
  assert.equal(random.composedBy,'rules');
  assert.match(random.reply,/What would you like to find/);
  assert.doesNotMatch(random.reply,/Knottingley Canoe Club|Thornes Park Stadium/);

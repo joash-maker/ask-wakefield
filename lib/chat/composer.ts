@@ -353,6 +353,8 @@ export async function composeResponse<
     !composerEnabled(env) ||
     !COMPOSABLE.test(retrieval.mode) ||
     !retrieval.candidateIds.length ||
+    // Preserve the verified carol groups and dates as presented.
+    (retrieval.mode === "event-list" && state.includeCategories.includes("carols")) ||
     // Dietary, allergy and access answers, and "too late" notices, stay exact.
     state.restrictions.length ||
     strictPlaceEvidence(state.question) ||

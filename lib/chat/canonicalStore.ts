@@ -32,6 +32,7 @@ import {
 } from "../events/council-seasonal.js";
 import {
   selectWeekCards,
+  selectCarolCards,
   marketCard,
   reconcileWeekCards,
   weekdayInWindow,
@@ -733,6 +734,10 @@ async function events(
   }
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
   if (s.area === "Wakefield city centre") raw = raw.filter(eventInWakefieldCity);
+  if (carols && s.area && s.area !== "Wakefield city centre") {
+    const town = s.area.toLowerCase();
+    raw = raw.filter(r=>[r.title,r.venue,r.address].join(" ").toLowerCase().includes(town));
+  }
   // A timed performance that has already started isn't an upcoming pick.
   const todayLondon=londonCalendar().today, nowLondon=londonClock();
   raw=raw.filter(r=>!(r.parser==="theatre-session" && r.startDate===todayLondon &&
@@ -745,12 +750,12 @@ async function events(
     : s.family
       ? (r: any) => r.familyVerified || /\b(?:family|children|kids)\b/i.test([r.title, r.description].join(" "))
       : marketCard;
-  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
+  raw = carols ? selectCarolCards(raw, lookupWindow) : selectWeekCards(raw, lookupWindow, new Date(), prefer);
   raw = await readers.verifyWeeklySessionCards(raw, lookupWindow);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
   if (s.freeOnly || s.paidOnly || /price|cost|how much/i.test(s.question))
     raw = await readers.refreshEventCardsForPriceV16(raw);
-  raw = selectWeekCards(raw, lookupWindow, new Date(), prefer);
+  raw = carols ? selectCarolCards(raw, lookupWindow) : selectWeekCards(raw, lookupWindow, new Date(), prefer);
   const records = mergeCanonicalRecords(raw.map((r) => canonicalise(r)));
   let selected = records.filter(
     (r) =>

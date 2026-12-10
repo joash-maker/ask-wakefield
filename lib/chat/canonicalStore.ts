@@ -581,6 +581,14 @@ async function events(
         : "no-prior-list",
     );
   const venue=eventVenue(s.constraints.venueScope);
+  const carols=s.includeCategories.includes("carols");
+  const namedSources = carols
+    ? venue ? venue.id==="cathedral" ? ["cathedral"] : []
+      : s.area === "Horbury" ? ["horbury-consort"]
+      : s.area === "Wakefield city centre" ? ["cathedral"]
+      : !s.area ? ["cathedral","horbury-consort"] : []
+    : venue?.id==="cathedral" ? ["cathedral"] : [];
+  const targeted=namedSources.length ? readCityVenues(window,{sourceIds:namedSources}) : Promise.resolve(null);
   const cityPreview = isCityGuidePreview();
   // A particular district day still includes city-centre venues. Only
   // explicitly selected outlying towns should skip these venue checks.
@@ -593,6 +601,7 @@ async function events(
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
     !specificCityDay &&
+    !carols &&
     !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
@@ -607,7 +616,12 @@ async function events(
     // This preview neither depends on nor touches the production spreadsheet.
     const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
-    if (catalogue !== null) {
+    if (carols || venue?.id==="cathedral") {
+      const organizer=await targeted;
+      const review = !Array.isArray(catalogueResult) ? catalogueResult : null;
+      raw=mergeCityVenueEvidence(organizer ? (review ? respectCatalogueReview(organizer.events,review.blocked) : organizer.events) : [],catalogue||[]);
+      cityCoveragePartial=Boolean(organizer?.partial);
+    } else if (catalogue !== null) {
       // The reviewed seasonal pages are not in the daily collection, so a
       // catalogue answer would otherwise leave out the Christmas markets. A
       // listing collected without its session dates counts as missing too,
@@ -712,6 +726,10 @@ async function events(
   }
   // Narrow to the city before the shortlist is capped, so district events
   // cannot crowd city ones out of it.
+  if (carols) {
+    raw=raw.filter(r=>/\bcarols?\b/i.test([r.title,r.description].filter(Boolean).join(" ")) && r.startDate && r.sourceUrl)
+      .map(r=>({...r,categories:[...new Set([...(r.categories||[]),"carols"])]}));
+  }
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
   if (s.area === "Wakefield city centre") raw = raw.filter(eventInWakefieldCity);
   // A timed performance that has already started isn't an upcoming pick.
@@ -748,7 +766,7 @@ async function events(
     const there = selected.filter((r) =>
       [r.title, r.venue, r.address].join(" ").toLowerCase().includes(town),
     );
-    if (there.length) selected = there;
+    if (there.length || carols) selected = there;
     else if (selected.length) otherArea = s.area;
   }
   if (!venue && /\bat\b/i.test(s.question)) {
@@ -907,6 +925,7 @@ async function events(
         datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
         familyVisitIdeas:familyVisitIdeas && !venue,
+        carolProgramme: carols && namedSources.includes("cathedral") ? "https://www.wakefieldcathedral.org.uk/whats-happening/events/" : null,
         scopedVenue:venue ? {name:venue.name,url:venue.url} : null,
         live,
         otherArea,

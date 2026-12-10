@@ -202,6 +202,7 @@ export async function extractIntentAndDelta(
     )
   )
     needs.push("food");
+  const carols = /\b(?:christmas carols?|carols by candlelight|carols? (?:services?|concerts?|singing|sung)|lessons and carols|(?:hear|sing|singing|any|find) (?:some |the )?carols|carols? (?:at|in|near|on|this|next))\b/i.test(q) || /^carols[?!. ]*$/i.test(q.trim());
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
   const datedLeisure = datedLeisureRequest(q);
   const familyDiscovery = isLeisureDiscovery(q) &&
@@ -209,7 +210,7 @@ export async function extractIntentAndDelta(
   const asksForPlaces = /\b(?:somewhere|(?:a |any )?places?)\s+to\s+take\b|\bwhere\s+(?:can|should|could)\s+(?:i|we)\s+take\b/i.test(q);
   const isEvent =
     datedLeisure || familyDiscovery ||
-    christmasMarkets ||
+    christmasMarkets || carols ||
     /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(q) ||
     music;
   const isGuide =
@@ -370,6 +371,20 @@ export async function extractIntentAndDelta(
   // Tonight is a London-local calendar date, not a request for clarification.
   // Apply only to event discovery, not a café's opening-hours enquiry.
   let range = eventWeekWindow(q);
+  if (carols) {
+    delta.includeCategories = ["carols"];
+    delta.anyCategory = true;
+    delta.clearSelection = true;
+    delete delta.selectedId;
+    delete delta.selectedName;
+    delta.operation = "discover";
+    const christmasDay = q.match(/\bchristmas (eve|day)\b/i)?.[1];
+    if (christmasDay && !/\b20\d{2}\b/.test(q)) {
+      const d = cal.today.slice(0,4) + (christmasDay.toLowerCase() === "eve" ? "-12-24" : "-12-25");
+      const date = d < cal.today ? String(+cal.today.slice(0,4) + 1) + d.slice(4) : d;
+      range = {kind:"day",start:date,end:date,from:date,today:cal.today};
+    }
+  }
   // A written calendar date takes precedence over a relative weekday.
   const explicitDate = topic === "events" && q.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\b/i);
   if (explicitDate) {
@@ -410,7 +425,17 @@ export async function extractIntentAndDelta(
     const d = base.toISOString().slice(0, 10);
     range = { kind: "day", start: d, end: d, from: d, today: cal.today };
   }
-  if (christmasMarkets && !namedEvent && !/tileyard|hepworth|wood street|light up|wakefield christmas market\b|tell me|what time|when|start|close/i.test(q) && !needs.length && !/parking/i.test(q)) {
+  if (carols && !range && !weekday) {
+    const end = new Date(cal.today + "T12:00:00Z");
+    end.setUTCDate(end.getUTCDate() + 30);
+    const publishedSeason = !/\b(?:this christmas|next christmas|christmas 20\d{2})\b/i.test(q) ? null :
+      (q.match(/\bchristmas (20\d{2})\b/i)?.[1] || String(Number(cal.today.slice(0,4)) + (/next christmas/i.test(q) || cal.today.slice(5) > "12-25" ? 1 : 0)));
+    const start = publishedSeason ? [publishedSeason + "-12-01",cal.today].sort().at(-1)! : cal.today;
+    const finish = publishedSeason ? publishedSeason + "-12-31" : end.toISOString().slice(0,10);
+    range = {kind:"seasonal",start,from:start,end:finish >= start ? finish : start,today:cal.today};
+  }
+  if (carols && !weekday) delta.weekday = null;
+  if (christmasMarkets && !carols && !namedEvent && !/tileyard|hepworth|wood street|light up|wakefield christmas market\b|tell me|what time|when|start|close/i.test(q) && !needs.length && !/parking/i.test(q)) {
     delta.includeCategories = ["christmas-market"];
     if (!range && !weekday) {
       const end = new Date(cal.today + "T12:00:00Z");

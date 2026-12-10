@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+const RealDate=Date, now='2026-12-10T12:00:00Z';
+globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[now]));}static now(){return +new RealDate(now);}};
+process.env.VERCEL_ENV='preview';
+process.env.STATE_SIGNING_SECRET='carol-journey-test';
+const cathedral='https://www.wakefieldcathedral.org.uk/whats-happening/events/';
+const consort='https://www.stpetersconsort.co.uk/';
+const listing=(title,day,hours)=>`<article class="item-container"><div class="info-container"><h4>${title}</h4><ul class="event-details"><li>${day}</li><li>${hours}</li></ul></div></article>`;
+const cathedralHtml=[
+ listing('Advent Carol Service','Sunday 29 Nov 2026','15:00 – 16:00'),
+ listing('Civic Carol Service','Wednesday 16 Dec 2026','19:00 – 21:00'),
+ listing('Carols by Candlelight','Friday 18 Dec 2026','19:00 – 21:30'),
+ listing('Christmas Eve: Lessons and Carols','Thursday 24 Dec 2026','16:00 – 17:00'),
+ listing('Carols Singing (Cancelled)','Sunday 20 Dec 2026','14:00 – 15:00'),
+ listing('ABBA Christmas','Saturday 19 Dec 2026','18:15 – 21:45'),
+].join('');
+const consortHtml='<div class="dmRespCol"><h2>Christmas Concert</h2><p>Britten · Carols · Seasonal Favourites</p><p>Horbury Church, Horbury, Wakefield</p><p>19th December 2026 - 19:30 - Tickets £12</p></div>';
+globalThis.fetch=async input=>{
+ const url=String(input);
+ if(url.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
+ if(url===cathedral)return new Response(cathedralHtml);
+ if(url===consort)return new Response(consortHtml);
+ return new Response('',{status:404});
+};
+const {default:api}=await import('../api/chat.js');
+let turn=0;
+async function ask(q,prev){
+ const messages=[...(prev?.messages||[]),{role:'user',content:q}];
+ const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+ await api({method:'POST',headers:{'x-forwarded-for':'carols-'+ ++turn},body:{messages,stateToken:prev?.stateToken??null}},res);
+ assert.equal(res.code,200);
+ return {...res.body,messages:[...messages,{role:'assistant',content:res.body.reply}]};
+}
+const broad=await ask('Where can I go for a Carol service or hear carols sung?');
+assert.equal(broad.state.topic,'events');
+assert.match(broad.reply,/Civic Carol Service[\s\S]*19:00/);
+assert.match(broad.reply,/Horbury Church[\s\S]*19:30/);
+assert.doesNotMatch(broad.reply,/couldn’t match|Wakefield Council|Advent Carol Service|Cancelled|ABBA|next seven days/);
+assert.ok(broad.sources.some(x=>x.url===cathedral));
+assert.ok(broad.sources.some(x=>x.url===consort));
+const horbury=await ask('What about Horbury?',broad);
+assert.match(horbury.reply,/Horbury Church/);
+assert.doesNotMatch(horbury.reply,/Civic Carol Service/);
+const eve=await ask('Carols on Christmas Eve at Wakefield Cathedral?');
+assert.match(eve.reply,/24 December 2026[\s\S]*Lessons and Carols/);
+assert.doesNotMatch(eve.reply,/18 December|Horbury/);
+const no=await ask('Any carol services in Pontefract this weekend?');
+assert.match(no.reply,/couldn’t verify any matching carol services or concerts in Pontefract/);
+assert.doesNotMatch(no.reply,/Wakefield Council|Horbury Church/);
+const bins=await ask('When are bins collected and how do I report a missed bin?');
+assert.match(bins.reply,/bincollections[\s\S]*report-a-missed-bin/);
+console.log('Carol services, concerts, date and town follow-ups, strict filters and independent council signposting pass.');

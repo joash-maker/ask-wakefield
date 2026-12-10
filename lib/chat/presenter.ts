@@ -221,7 +221,15 @@ export function renderResponse(payload: VerifiedPayload) {
           },
         )
       : "What day would you like to go?";
-    if (!records.length && (state.weekday || ctx.nextMatch))
+    if (state.includeCategories.includes("carols")) {
+      if (!records.length) {
+        const period=state.dateRange;
+        const dates=period ? " for " + (state.weekday ? dateLabel(dayInRange(state)) : period.start===period.end ? dateLabel(period.start) : dateLabel(period.from)+" to "+dateLabel(period.end)) : "";
+        reply="I couldn’t verify any matching carol services or concerts"+(state.area?" in "+state.area:"")+dates+" in the listings I checked.";
+        if(ctx.carolProgramme) reply+=" [Wakefield Cathedral’s events programme]("+ctx.carolProgramme+") is a good place to check for updates.";
+      } else reply="Here are the carol services and concerts I could verify.\n\n"+reply;
+    }
+    if (!records.length && (state.weekday || ctx.nextMatch) && !state.includeCategories.includes("carols"))
       reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
     if (state.area === "Wakefield city centre") {
       const day = state.weekday ? dateLabel(dayInRange(state)) : null;

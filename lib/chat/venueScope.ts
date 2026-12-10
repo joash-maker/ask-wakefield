@@ -2,6 +2,7 @@ import { eventWeekWindow } from "../event-week-window.js";
 import type { ConversationState, TurnDelta } from "./types.ts";
 
 const venues = [
+  {id:"cathedral", name:"Wakefield Cathedral", alias:/\b(?:wakefield cathedral|the cathedral)\b/i, key:/^wakefield cathedral$/i, host:"wakefieldcathedral.org.uk", url:"https://www.wakefieldcathedral.org.uk/whats-happening/events/"},
   {id:"hepworth", name:"The Hepworth Wakefield", alias:/\b(?:the )?hepworth(?: wakefield)?\b/i, key:/^(?:the )?hepworth(?: wakefield)?(?: galleries)?$/i, host:"hepworthwakefield.org", url:"https://hepworthwakefield.org/whats-on/"},
   {id:"ysp", name:"Yorkshire Sculpture Park", alias:/\b(?:ysp|yorkshire sculpture park)\b/i, key:/^(?:ysp|yorkshire sculpture park)(?:,? wakefield)?$/i, host:"ysp.org.uk", url:"https://ysp.org.uk/whats-on/events"},
   {id:"wx", name:"WX Wakefield Exchange", alias:/\b(?:wx(?: wakefield exchange| exchange)?|wakefield exchange)\b/i, key:/^(?:wx(?: wakefield exchange| exchange)?|wakefield exchange)$/i, host:"wxwakefield.co.uk", url:"https://wxwakefield.co.uk/whats-on"},
@@ -18,7 +19,7 @@ export function atEventVenue(record:any, venue:NonNullable<ReturnType<typeof eve
 }
 export function applyVenueScope(q:string, delta:TurnDelta, previous:ConversationState):TurnDelta {
   const venue=venues.find(v=>v.alias.test(q));
-  const explicitEvents=/\b(?:what(?:[’']?s| is) on|events?|exhibitions?|shows?|happening|programme|calendar)\b/i.test(q);
+  const explicitEvents=/\b(?:what(?:[’']?s| is) on|events?|exhibitions?|shows?|carols?|happening|programme|calendar)\b/i.test(q);
   const softName=venue && q.replace(venue.alias,"").replace(/\b(?:at|in|near|what about|how about|and)\b|[!?,.]/gi,"").trim().length===0;
   const scoped=venue && (explicitEvents || softName && previous.topic==="events") && !/\b(?:near|parking|drive|from|between|route|how .{0,15} get|coffee|café|food)\b/i.test(q);
   if (scoped && !delta.selectedId && !delta.selectedName) return {

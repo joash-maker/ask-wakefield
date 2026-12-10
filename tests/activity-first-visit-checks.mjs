@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+process.env.VERCEL_ENV='preview';
+process.env.STATE_SIGNING_SECRET='first-visit-test-key';
+const {default:chat}=await import('../api/chat.js');
+async function ask(q,prior){
+ const messages=[...(prior?.history||[]),{role:'user',content:q}];
+ const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+ await chat({method:'POST',headers:{'x-forwarded-for':'first-visit-test'},body:{messages,stateToken:prior?.stateToken||null}},res);
+ assert.equal(res.code,200);
+ return {...res.body,history:[...messages,{role:'assistant',content:res.body.reply}]};
+}
+const walks=await ask('Where can I find walking groups in Wakefield?');
+assert.match(walks.reply,/Wakefield Walking Club/);
+const first=await ask('What should I bring?',walks);
+assert.match(first.reply,/Wednesday walk, around five miles/);
+assert.match(first.reply,/sensible shoes/);
+assert.ok(first.sources.some(s=>s.url==='https://www.wakefieldwalkingclub.org.uk/walk-types/'));
+assert.doesNotMatch(first.reply,/What to expect at a first session: Wakefield & District Ramblers/);
+const pickle=await ask('Any social pickleball for beginners in South Elmsall?');
+assert.match(pickle.reply,/What to expect at a first session: Wakefield Pickleball Club/);
+assert.match(pickle.reply,/whether you need a paddle/);
+assert.doesNotMatch(pickle.reply,/equipment is included|available now/);
+const cricket=await ask('What happens at a first session at Ossett Cricket Club for kids aged 7?');
+assert.match(cricket.reply,/ages 5 to 8/);
+assert.match(cricket.reply,/soft balls and plastic bats/);
+const older=await ask('What happens at a first session at Ossett Cricket Club for kids aged 12?');
+assert.doesNotMatch(older.reply,/ages 5 to 8|soft balls/);
+const generic=await ask('What cricket clubs are there in Wakefield?');
+assert.doesNotMatch(generic.reply,/What to expect at a first session/);
+const club=await ask('Knottingley Canoe Club first session?');
+assert.match(club.reply,/swimwear and a towel/);
+const booking=await ask('Where can I book?',await ask('Where can I play pickleball in Pontefract?'));
+assert.match(booking.reply,/Aspire@ThePark[\s\S]*can’t check live availability/);
+console.log('Verified visits: walking follow-up, named pickleball, age-scoped junior cricket, paddling and booking control passed.');

@@ -2,7 +2,7 @@ import { bookingSignpost, requestsBooking, shortBookingRequest } from "./booking
 import type { ConversationState, TurnDelta } from "./types.ts";
 
 type Kind = "paddlesports" | "pickleball" | "tennis" | "badminton" | "table tennis" | "basketball" | "football" | "cricket" | "walking" | "community" | "mixed";
-type Visit = {detail:string, sourceUrl:string, lastVerified:string};
+type Visit = {detail:string, sourceUrl:string, lastVerified:string, juniorOnly?:boolean, maxAge?:number, minAge?:number};
 type Entry = {name:string, area:string, sourceUrl:string, venueUrl?:string, bookingUrl?:string, enquiry?:boolean, reason?:string, junior?:boolean, minAge?:number, indoor?:boolean, free?:boolean, social?:boolean, visit?:Visit};
 type ActivityQuery = {kind:Kind, area:string|null, focus:string|null, booking:boolean, firstVisit:boolean, indoor:boolean, outdoor:boolean, junior:boolean, age:number|null, freeOnly:boolean, timing:boolean, filter:boolean, more:boolean, social:boolean, bookForMe:boolean};
 
@@ -13,6 +13,7 @@ const lightwaves="https://lightwaves.org.uk/facilities-prices/";
 const pitches=centre+"hiring-playing-fields-and-sports-pitches";
 const pickleballClub="https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes/active-through-football/atf-wakefield-pickleball-club";
 const reviewedOn="2026-12-09";
+const firstVisitReviewedOn="2026-12-10";
 
 // Reviewed source-backed directory. Programme information here is never a live slot,
 // price or opening-hours promise. A first-visit detail requires its own evidence.
@@ -26,7 +27,7 @@ const entries:Record<Exclude<Kind,"mixed">,Entry[]> = {
   {name:"Thornes Park Stadium",area:"Wakefield",sourceUrl:centre+"thornes-park-stadium",bookingUrl:racquet,indoor:true,reason:"Indoor court. A good starting point in Wakefield itself."},
   {name:"Featherstone Sports Complex",area:"Featherstone",sourceUrl:centre+"featherstone-sports-complex",bookingUrl:racquet,indoor:true,reason:"Another indoor option."},
   {name:"Aspire@ThePark",area:"Pontefract",sourceUrl:centre+"aspire-thepark/",bookingUrl:centre+"aspire-thepark/",reason:"Outdoor court at Pontefract Park."},
-  {name:"Wakefield Pickleball Club",area:"South Elmsall",sourceUrl:pickleballClub,social:true,reason:"Social play at Minsthorpe Community College. The Council lists it as welcoming to beginners; check the club’s page for its next session."},
+  {name:"Wakefield Pickleball Club",area:"South Elmsall",sourceUrl:pickleballClub,social:true,reason:"Social play at Minsthorpe Community College. The Council lists it as welcoming to beginners; check the club’s page for its next session.",visit:{detail:"New players are welcome at the social session at Minsthorpe Community College. Check the club information before going, and ask what it costs and whether you need a paddle.",sourceUrl:pickleballClub,lastVerified:firstVisitReviewedOn}},
  ],
  tennis:[
   {name:"Aspire@ThePark",area:"Pontefract",sourceUrl:centre+"aspire-thepark/",bookingUrl:racquet,reason:"Outdoor tennis courts at Pontefract Park."},
@@ -52,14 +53,14 @@ const entries:Record<Exclude<Kind,"mixed">,Entry[]> = {
  cricket:[
   {name:"Wakefield Thornes Cricket Club",area:"Wakefield",sourceUrl:"https://www.ycspl.co.uk/clubs-grounds/clubs-grounds-sprotbrough-worsborough-bridge/",venueUrl:"https://wakefieldthornescc.play-cricket.com/",reason:"The league lists senior, women’s and junior cricket at its Field Lane ground.",junior:true},
   {name:"Calder Grove Cricket Club",area:"Calder Grove",sourceUrl:"https://www.pitchero.com/clubs/caldergrovecricketclub/",reason:"A club on Denby Dale Road. Ask the club which teams are recruiting."},
-  {name:"Ossett Cricket Club",area:"Ossett",sourceUrl:"https://yourossettclub.co.uk/cricket/",reason:"The club publishes senior and junior programmes.",junior:true},
+  {name:"Ossett Cricket Club",area:"Ossett",sourceUrl:"https://yourossettclub.co.uk/cricket/",reason:"The club publishes senior and junior programmes.",junior:true,visit:{detail:"The club describes All Stars for ages 5 to 8 as games that introduce catching, bowling and batting with soft balls and plastic bats. Ask the club whether the next programme is running before making plans.",sourceUrl:"https://yourossettclub.co.uk/cricket/",lastVerified:firstVisitReviewedOn,juniorOnly:true,minAge:5,maxAge:8}},
   {name:"Castleford Cricket Club",area:"Castleford",sourceUrl:"https://www.pitchero.com/clubs/castlefordcricketclub/contact",reason:"Its club page lists contacts for joining and enquiries."},
   {name:"Ackworth Cricket Club",area:"Ackworth",sourceUrl:"https://www.ycspl.co.uk/clubs-grounds/clubs-grounds-ackworth-eden-madras/",reason:"The league lists the club’s ground on Wakefield Road."},
  ],
  walking:[
-  {name:"Wakefield Walking Club",area:"Wakefield",sourceUrl:"https://www.wakefieldwalkingclub.org.uk/",reason:"Organised walks at several distances."},
+  {name:"Wakefield Walking Club",area:"Wakefield",sourceUrl:"https://www.wakefieldwalkingclub.org.uk/",reason:"Organised walks at several distances.",visit:{detail:"Look for the club’s easier Wednesday walk, around five miles. Check the published grade and distance before you choose your first route.",sourceUrl:"https://www.wakefieldwalkingclub.org.uk/walk-types/",lastVerified:firstVisitReviewedOn}},
   {name:"Wakefield & District Ramblers",area:"Wakefield district",sourceUrl:"https://www.ramblersyorkshire.org/area-groups/wakefield-and-district.html",reason:"Its group programme is a good place to look for longer walks."},
-  {name:"Wakefield Council health walks",area:"Wakefield district",sourceUrl:healthWalks,reason:"A timetable of group walks across the district."},
+  {name:"Wakefield Council health walks",area:"Wakefield district",sourceUrl:healthWalks,reason:"A timetable of group walks across the district.",visit:{detail:"Health walks are free and led by trained volunteers. They run for about 20 to 90 minutes; wear sensible shoes and clothes suitable for the weather.",sourceUrl:healthWalks,lastVerified:firstVisitReviewedOn}},
  ],
  community:[
   {name:"Dad Matters Wakefield & District",area:"Wakefield district",sourceUrl:"https://dadmattersyorkshire.uk/wakefield/",reason:"Peer support and activities for dads."},
@@ -102,7 +103,7 @@ export function localActivitiesDelta(q:string,previous:ConversationState):TurnDe
  const racket=/\b(?:padel|paddle tennis)\b/i.test(q);
  const active:Kind|undefined=(!racket&&mention&&(localContext.test(q)||q.split(/\s+/).length<=2)?mention:undefined)||(!racket&&!prior?namedKind:undefined)
   ||(community.test(q)&&mixed.test(q)?"mixed":community.test(q)&&!/\b(?:dad matters|parent support|support groups?)\b/i.test(q)?"community":undefined)
-  ||(/^(?:find (?:me )?|show (?:me )?)?(?:local )?walking groups?[?.!]*$/i.test(q)?"walking":undefined);
+  ||(/^(?:find (?:me )?|show (?:me )?)?(?:local )?walking groups?[?.!]*$/i.test(q) || /\b(?:walking groups?|health walks)\b/i.test(q)&&/\b(?:find|join|beginner|first|where|in wakefield|near|in ossett)\b/i.test(q)?"walking":undefined);
  const booking=requestsBooking(q);
  const firstVisit=/\b(?:beginner|beginners|first time|first session|first visit|taster|what to expect|kit|bring)\b/i.test(q);
  const timing=/\b(?:today|tomorrow|tonight|this weekend|next weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|when|what time|open now|spaces?|available now)\b/i.test(q);
@@ -143,6 +144,7 @@ function chipOptions(plan:ActivityQuery) {
  if(plan.kind==="pickleball")return plan.booking?["Any indoor courts?","Any in Pontefract?"]:["Where can I book?","Any indoor courts?","Social games"];
  if(["tennis","badminton","table tennis","basketball","football"].includes(plan.kind)&&!plan.booking)return ["Where can I book?"];
  if(plan.kind==="cricket")return plan.junior?["Any in Ossett?"]:["Any junior cricket clubs?","Any in Ossett?"];
+ if(plan.kind==="walking"&&!plan.firstVisit)return ["What should I bring?"];
  return [];
 }
 
@@ -178,9 +180,14 @@ export function localActivitiesAnswer(plan:ActivityQuery) {
  const scope=plan.area?" in "+plan.area:" across the Wakefield district";
  const heading=selected?"**"+selected.name+"**":"Here are "+labels[plan.kind]+scope+".";
  const tail=plan.timing?"I haven’t checked availability for that time. Check directly before travelling.":(plan.filter||plan.freeOnly&&!["paddlesports","table tennis"].includes(plan.kind)||plan.outdoor&&plan.kind!=="pickleball"||plan.age!=null)?"I haven’t verified that requirement. Check with the provider before booking.":plan.kind==="pickleball"&&!plan.social?"For Aspire courts, use the "+markdownLink("Aspire racquet sports timetable and booking guide",racquet)+" to check prices and available slots.":plan.kind==="cricket"?"Check directly about training, fees and places before joining.":"Check the provider’s page for current dates and places.";
- const details=plan.kind==="paddlesports"&&(!plan.junior||plan.firstVisit||plan.freeOnly)?rows.filter(e=>e.visit?.lastVerified&&e.visit.sourceUrl).map(e=>"**What to expect at a first session: "+e.name+"**\n"+e.visit!.detail+" "+markdownLink("Club taster information",e.visit!.sourceUrl)+"."):[];
+ const canShowVisit = plan.firstVisit || (plan.kind==="paddlesports"&&(!plan.junior||plan.freeOnly));
+ const reviewedVisits = canShowVisit ? rows.filter(({visit})=>visit?.lastVerified && visit.sourceUrl &&
+  (!visit.juniorOnly || plan.junior || plan.age != null) &&
+  (plan.age==null || ((visit.minAge==null || plan.age>=visit.minAge) && (visit.maxAge==null || plan.age<=visit.maxAge)))) : [];
+ const details=reviewedVisits.map(e=>"**What to expect at a first session: "+e.name+"**\n"+
+  e.visit!.detail+" "+markdownLink(plan.kind==="paddlesports"?"Club taster information":"First-visit details",e.visit!.sourceUrl)+".");
  const picks=plan.kind==="pickleball"&&rows.some(e=>e.social)&&rows.some(e=>!e.social)
    ? ["**Book a court**\n"+rows.filter(e=>!e.social).map(e=>render(e,plan.booking)).join("\n"),"**Join a social game**\n"+rows.filter(e=>e.social).map(e=>render(e,plan.booking)).join("\n")].join("\n\n")
    : rows.map(e=>render(e,plan.booking)).join("\n");
- return result([heading,picks,...details,tail].join("\n\n"),[...rows.map(source),...rows.flatMap(e=>plan.booking&&e.bookingUrl?[{title:e.name+" booking information",url:e.bookingUrl}]:[]),...(plan.kind==="pickleball"?[{title:"Aspire racquet sports",url:racquet}]:[])]);
+ return result([heading,picks,...details,tail].join("\n\n"),[...rows.map(source),...reviewedVisits.filter(e=>e.visit!.sourceUrl!==e.sourceUrl).map(e=>({title:e.name+" first-visit details",url:e.visit!.sourceUrl})),...rows.flatMap(e=>plan.booking&&e.bookingUrl?[{title:e.name+" booking information",url:e.bookingUrl}]:[]),...(plan.kind==="pickleball"?[{title:"Aspire racquet sports",url:racquet}]:[])]);
 }

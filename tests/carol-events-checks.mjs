@@ -18,6 +18,8 @@ const cathedralHtml=[
  listing('Christmas Eve: Lessons and Carols','Thursday 24 Dec 2026','16:00 – 17:00'),
  listing('Carols Singing (Cancelled)','Sunday 20 Dec 2026','14:00 – 15:00'),
  listing('ABBA Christmas','Saturday 19 Dec 2026','18:15 – 21:45'),
+ listing('Nativity Family Fun workshop','Tuesday 22 Dec 2026','11:00 – 14:00'),
+ listing('Carols by Candlelight','Tuesday 22 Dec 2026','19:00 – 21:30'),
 ].join('');
 const consortHtml='<div class="dmRespCol"><h2>Christmas Concert</h2><p>Britten · Carols · Seasonal Favourites</p><p>Horbury Church, Horbury, Wakefield</p><p>19th December 2026 - 19:30 - Tickets £12</p></div>';
 const parish=(id,path)=>'https://www.achurchnearyou.com/church/'+id+'/service-and-events/'+path;
@@ -89,6 +91,7 @@ assert.match(bins.reply,/bincollections[\s\S]*report-a-missed-bin/);
 const christmas=await ask("What's on at Wakefield Cathedral this Christmas?");
 assert.match(christmas.reply,/Civic Carol Service[\s\S]*16 December 2026/);
 assert.match(christmas.reply,/Lessons and Carols[\s\S]*24 December 2026/);
+assert.match(christmas.reply,/Nativity Family Fun workshop[\s\S]*22 December 2026/);
 assert.doesNotMatch(christmas.reply,/This week runs|Horbury|Advent Carol Service/);
 const mass=await ask('Midnight mass in Wakefield on Christmas Eve?');
 assert.match(mass.reply,/St John’s Church, Wakefield[\s\S]*23:00/);

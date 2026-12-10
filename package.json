@@ -8,7 +8,7 @@
     "test:contracts": "node scripts/audit-chat-contracts.mjs",
     "typecheck": "tsc --noEmit",
     "build:chat": "node scripts/build-chat.mjs",
-    "vercel-build": "npm run build:chat",
+    "vercel-build": "npm run build:chat && node scripts/stamp-service-worker.mjs",
     "pretest": "npm run build:chat",
     "pretest:regression": "npm run build:chat",
     "pretest:contracts": "npm run build:chat"

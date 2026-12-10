@@ -138,6 +138,24 @@
   ],
   "headers": [
     {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/admin/(.*)",
       "headers": [
         {
@@ -192,6 +210,6 @@
       ]
     }
   ],
-  "buildCommand": "npm run build:chat",
+  "buildCommand": "npm run vercel-build",
   "outputDirectory": "."
 }

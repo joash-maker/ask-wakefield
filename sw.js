@@ -2,7 +2,8 @@
 // Versioned cache so updates replace old shells cleanly.
 // Never caches chat, submissions, or other API traffic.
 
-const CACHE_NAME = 'ask-wakefield-shell-v2';
+const CACHE_PREFIX = 'ask-wakefield-shell-';
+const CACHE_NAME = CACHE_PREFIX + 'aw-release-unbuilt';
 const PRECACHE = [
   '/offline.html',
   '/favicon.svg',
@@ -14,7 +15,7 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE.map((path) => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -23,7 +24,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key.startsWith('ask-wakefield-shell-') && key !== CACHE_NAME)
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
@@ -43,7 +44,10 @@ self.addEventListener('fetch', (event) => {
   // Navigations: network first, offline page as fallback. Do not serve a stale page as current.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/offline.html'))
+      fetch(req, { cache: 'no-store' }).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        return (await cache.match('/offline.html')) || Response.error();
+      })
     );
     return;
   }
@@ -51,13 +55,7 @@ self.addEventListener('fetch', (event) => {
   // Static assets: cache-first for icons and favicon only
   if (url.pathname.startsWith('/icons/') || url.pathname === '/favicon.svg') {
     event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }))
+      caches.open(CACHE_NAME).then(async (cache) => (await cache.match(req)) || fetch(req))
     );
   }
 });

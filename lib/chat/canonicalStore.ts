@@ -1,3 +1,4 @@
+import {nearPontefract, seasonalServiceTitles} from "../events/seasonal-services.js";
 import { namedMenuAnswer } from "./namedMenu.ts";
 import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
 import { localActivitiesAnswer } from "./localActivities.ts";
@@ -583,7 +584,18 @@ async function events(
     );
   const venue=eventVenue(s.constraints.venueScope);
   const carols=s.includeCategories.includes("carols");
-  const namedSources = carols
+  const serviceKind = s.includeCategories.find(c => c === "christingle" || c === "midnight-mass");
+  const nearPontefractChristingle = serviceKind === "christingle" && s.area === "Pontefract" && nearPontefract(s.question);
+  const serviceSources = serviceKind === "christingle"
+    ? s.area === "Ossett" ? ["south-ossett-carols"]
+      : s.area === "Knottingley" || nearPontefractChristingle ? ["knottingley-christingle"]
+      : s.area === "Lupset" ? ["lupset-christingle"]
+      : !s.area ? ["lupset-christingle","south-ossett-carols","knottingley-christingle"] : []
+    : s.area === "Lupset" ? ["lupset-midnight"]
+      : s.area === "Wakefield city centre" ? ["st-john-midnight"]
+      : !s.area ? ["st-john-midnight","lupset-midnight"] : [];
+  const namedSources = serviceKind ? venue ? venue.id==="cathedral" ? ["cathedral"] : [] : serviceSources
+    : carols
     ? venue ? venue.id==="cathedral" ? ["cathedral"] : []
       : s.area === "Horbury" ? ["horbury-consort"]
       : s.area === "Ossett" ? ["trinity-ossett-carols","south-ossett-carols"]
@@ -603,7 +615,7 @@ async function events(
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
     !specificCityDay &&
-    !carols &&
+    !carols && !serviceKind &&
     !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
@@ -618,7 +630,7 @@ async function events(
     // This preview neither depends on nor touches the production spreadsheet.
     const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
-    if (carols || venue?.id==="cathedral") {
+    if (carols || serviceKind || venue?.id==="cathedral") {
       const organizer=await targeted;
       const review = !Array.isArray(catalogueResult) ? catalogueResult : null;
       raw=mergeCityVenueEvidence(organizer ? (review ? respectCatalogueReview(organizer.events,review.blocked) : organizer.events) : [],catalogue||[]);
@@ -732,8 +744,13 @@ async function events(
     raw=raw.filter(r=>/\bcarols?\b/i.test([r.title,r.description].filter(Boolean).join(" ")) && r.startDate && r.sourceUrl)
       .map(r=>({...r,categories:[...new Set([...(r.categories||[]),"carols"])]}));
   }
+  if (serviceKind) {
+    raw=raw.filter(r=>seasonalServiceTitles[serviceKind].test(r.title || "") && r.startDate && r.sourceUrl)
+      .map(r=>({...r,categories:[...new Set([...(r.categories||[]),serviceKind])]}));
+  }
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
-  if (s.area === "Wakefield city centre") raw = raw.filter(eventInWakefieldCity);
+  const inCity = (r: any) => eventInWakefieldCity(r) || Boolean(serviceKind && r.sourceId === "st-john-midnight");
+  if (s.area === "Wakefield city centre") raw = raw.filter(inCity);
   if (carols && s.area && s.area !== "Wakefield city centre") {
     const town = s.area.toLowerCase();
     raw = raw.filter(r=>[r.title,r.venue,r.address].join(" ").toLowerCase().includes(town));
@@ -763,7 +780,7 @@ async function events(
       !["cancelled", "postponed"].includes(r.fields.status),
   );
   if (s.area === "Wakefield city centre")
-    selected = selected.filter(eventInWakefieldCity);
+    selected = selected.filter(r=>eventInWakefieldCity(r) || Boolean(serviceKind && r.sourceUrl === "https://www.achurchnearyou.com/church/7365/service-and-events/events/892256/"));
   // A town, a venue or "any markets?" narrows the list. A town with nothing
   // listed is said out loud rather than quietly widened.
   let otherArea: string | null = null;
@@ -772,7 +789,8 @@ async function events(
     const there = selected.filter((r) =>
       [r.title, r.venue, r.address].join(" ").toLowerCase().includes(town),
     );
-    if (there.length || carols) selected = there;
+    const nearby = nearPontefractChristingle ? selected.filter(r => /knottingley/i.test(r.venue || "")) : [];
+    if (there.length || carols || serviceKind) selected = [...there,...nearby.filter(r=>!there.includes(r))];
     else if (selected.length) otherArea = s.area;
   }
   if (!venue && /\bat\b/i.test(s.question)) {

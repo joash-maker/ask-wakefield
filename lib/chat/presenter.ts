@@ -215,6 +215,7 @@ export function renderResponse(payload: VerifiedPayload) {
             priceLabel: (r: any) => r.priceStatus === "free" ? "Free" : r.priceRaw || "Price not confirmed",
             limit: /\b(?:two|2) (?:options|ideas|suggestions|events)\b/i.test(state.question) ? 2 : null,
             brief:
+              !(ctx.scopedVenue && state.dateRange.kind === "seasonal") &&
               !state.includeCategories.includes("carols") &&
               state.operation !== "more" &&
               !/\b(?:show all|full list|whole list|the rest|everything)\b/i.test(
@@ -223,6 +224,18 @@ export function renderResponse(payload: VerifiedPayload) {
           },
         )
       : "What day would you like to go?";
+    const serviceLabel = state.includeCategories.includes("christingle") ? "Christingle services"
+      : state.includeCategories.includes("midnight-mass") ? "Midnight Mass or Midnight Communion services" : null;
+    if (serviceLabel) {
+      const place = ctx.scopedVenue?.name || state.area;
+      if (records.length) reply = "Here are the " + serviceLabel + " I could verify.\n\n" + reply;
+      else {
+        const period=state.dateRange;
+        const dates=period ? " for " + (period.start===period.end ? dateLabel(period.start) : dateLabel(period.from)+" to "+dateLabel(period.end)) : "";
+        reply = "I couldn’t verify any " + serviceLabel + (place ? " in " + place : " in the Wakefield district") + dates +
+          " in the listings I checked. [A Church Near You](https://www.achurchnearyou.com/) is a good place to check for parish updates.";
+      }
+    }
     if (state.includeCategories.includes("carols")) {
       if (!records.length) {
         const period=state.dateRange;
@@ -231,7 +244,7 @@ export function renderResponse(payload: VerifiedPayload) {
         if(ctx.carolProgramme) reply+=" [Wakefield Cathedral’s events programme]("+ctx.carolProgramme+") is a good place to check for updates.";
       } else reply="Here are the carol services and concerts I could verify.\n\n"+reply;
     }
-    if (!records.length && (state.weekday || ctx.nextMatch) && !state.includeCategories.includes("carols"))
+    if (!records.length && (state.weekday || ctx.nextMatch) && !state.includeCategories.includes("carols") && !serviceLabel)
       reply = `I couldn’t find any ${state.includeCategories.includes("music") ? "music " : ""}events on ${state.dateRange ? dateLabel(state.weekday ? dayInRange(state) : state.dateRange.start) : state.weekday}${state.timeWindow ? " in the " + state.timeWindow.label : ""} in the listings I checked.`;
     if (state.area === "Wakefield city centre") {
       const day = state.weekday ? dateLabel(dayInRange(state)) : null;

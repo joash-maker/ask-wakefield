@@ -1,3 +1,4 @@
+import { seasonalServiceKind } from "../events/seasonal-services.js";
 import { eventWeekWindow } from "../event-week-window.js";
 import type { ConversationState, TurnDelta } from "./types.ts";
 
@@ -19,7 +20,7 @@ export function atEventVenue(record:any, venue:NonNullable<ReturnType<typeof eve
 }
 export function applyVenueScope(q:string, delta:TurnDelta, previous:ConversationState):TurnDelta {
   const venue=venues.find(v=>v.alias.test(q));
-  const explicitEvents=/\b(?:what(?:[’']?s| is) on|events?|exhibitions?|shows?|carols?|happening|programme|calendar)\b/i.test(q);
+  const explicitEvents=Boolean(seasonalServiceKind(q)) || /\b(?:what(?:[’']?s| is) on|events?|exhibitions?|shows?|carols?|happening|programme|calendar)\b/i.test(q);
   const softName=venue && q.replace(venue.alias,"").replace(/\b(?:at|in|near|what about|how about|and)\b|[!?,.]/gi,"").trim().length===0;
   const scoped=venue && (explicitEvents || softName && previous.topic==="events") && !/\b(?:near|parking|drive|from|between|route|how .{0,15} get|coffee|café|food)\b/i.test(q);
   if (scoped && !delta.selectedId && !delta.selectedName) return {

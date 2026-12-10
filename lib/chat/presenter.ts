@@ -230,8 +230,6 @@ export function renderResponse(payload: VerifiedPayload) {
       const place = ctx.scopedVenue?.name || state.area;
       if (records.length) {
         reply = "Here are the " + serviceLabel + " I found in parish listings.\n\n" + reply;
-        if (records.some(r=>r.fields.parser === "reviewed-christmas-service"))
-          reply += "\n\nI couldn’t recheck every parish page just now. Some times were last checked on 10 December. Confirm on the organiser’s page before travelling.";
       }
       else {
         const period=state.dateRange;
@@ -832,7 +830,9 @@ export function renderResponse(payload: VerifiedPayload) {
         / Check the event page for individual session dates and times\./g,
         "",
       );
-    if (ctx.cityCoveragePartial && !ctx.unsupported) reply += "\n\nI couldn’t fully check every venue, so there may be other events.";
+    if (!ctx.unsupported && records.some(r=>r.fields.parser === "reviewed-christmas-service"))
+      reply += "\n\nI couldn’t recheck every organiser’s page just now. Some times were last checked on 10 December. Confirm on the organiser’s page before travelling.";
+    else if (ctx.cityCoveragePartial && !ctx.unsupported) reply += "\n\nI couldn’t fully check every venue, so there may be other events.";
     if (sessionNote)
       reply +=
         "\n\nCheck the event page for individual session dates and times.";

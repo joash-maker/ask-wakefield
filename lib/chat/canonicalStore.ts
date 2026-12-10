@@ -602,7 +602,7 @@ async function events(
       : s.area === "Wakefield city centre" ? ["cathedral"]
       : !s.area ? ["cathedral","horbury-consort","trinity-ossett-carols","south-ossett-carols"] : []
     : venue?.id==="cathedral" ? ["cathedral"] : [];
-  const targeted=namedSources.length ? readCityVenues(window,{sourceIds:namedSources}) : Promise.resolve(null);
+  const targeted=namedSources.length ? readCityVenues(window,{sourceIds:namedSources,reviewedSeasonalCathedral:!carols && !serviceKind && venue?.id==="cathedral" && window.kind==="seasonal"}) : Promise.resolve(null);
   const cityPreview = isCityGuidePreview();
   // A particular district day still includes city-centre venues. Only
   // explicitly selected outlying towns should skip these venue checks.

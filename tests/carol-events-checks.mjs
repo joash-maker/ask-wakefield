@@ -141,3 +141,10 @@ const missing=await readCityVenues(christmasEve,{sourceIds:['lupset-midnight'],r
 assert.deepEqual(missing.events,[]);
 const oldBackup=await readCityVenues({...christmasEve,start:'2027-12-24',end:'2027-12-24',from:'2027-12-24'}, {sourceIds:['lupset-midnight'],now:new Date('2027-12-10T12:00:00Z'),read:down});
 assert.deepEqual(oldBackup.events,[]);
+const cachedCathedral=await readCityVenues({...christmasEve,start:"2026-12-10",from:"2026-12-10"},{
+ sourceIds:["cathedral"],reviewedSeasonalCathedral:true,read:down
+});
+assert.ok(cachedCathedral.events.some(e=>e.title==="Civic Carol Service"));
+assert.ok(cachedCathedral.events.some(e=>e.startDate==="2026-12-22"));
+const ordinaryCathedral=await readCityVenues(christmasEve,{sourceIds:["cathedral"],read:down});
+assert.deepEqual(ordinaryCathedral.events,[]);

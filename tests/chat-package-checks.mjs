@@ -56,7 +56,9 @@ try {
     "dir",
   );
   const config = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
-  assert.equal(config.buildCommand, "npm run build:chat");
+  assert.equal(config.buildCommand, "npm run vercel-build");
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.match(pkg.scripts["vercel-build"], /npm run build:chat && node scripts\/stamp-service-worker\.mjs/);
   assert.equal(config.outputDirectory,".");
   assert.equal(
     config.functions["api/chat.js"].includeFiles,

@@ -19,7 +19,9 @@ assert.ok(offlineCheck < historyPush, 'offline check before chatHistory push');
 assert.ok(offlineCheck < thinking, 'offline check before Thinking bubble');
 
 // 2. Cache cleanup only touches our prefix
-assert.match(sw, /key\.startsWith\('ask-wakefield-shell-'\)/);
+assert.match(sw, /const CACHE_PREFIX = 'ask-wakefield-shell-';/);
+assert.match(sw, /key\.startsWith\(CACHE_PREFIX\) && key !== CACHE_NAME/);
+assert.match(index, /register\('\/sw\.js', \{ updateViaCache: 'none' \}\)/);
 assert.doesNotMatch(sw, /keys\.filter\(\(key\) => key !== CACHE_NAME\)/);
 
 // 3. API and non-GET still bypassed

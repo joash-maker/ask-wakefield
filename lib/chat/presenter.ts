@@ -214,6 +214,7 @@ export function renderResponse(payload: VerifiedPayload) {
             priceLabel: (r: any) => r.priceStatus === "free" ? "Free" : r.priceRaw || "Price not confirmed",
             limit: /\b(?:two|2) (?:options|ideas|suggestions|events)\b/i.test(state.question) ? 2 : null,
             brief:
+              !state.includeCategories.includes("carols") &&
               state.operation !== "more" &&
               !/\b(?:show all|full list|whole list|the rest|everything)\b/i.test(
                 state.question,

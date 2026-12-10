@@ -585,8 +585,9 @@ async function events(
   const namedSources = carols
     ? venue ? venue.id==="cathedral" ? ["cathedral"] : []
       : s.area === "Horbury" ? ["horbury-consort"]
+      : s.area === "Ossett" ? ["trinity-ossett-carols","south-ossett-carols"]
       : s.area === "Wakefield city centre" ? ["cathedral"]
-      : !s.area ? ["cathedral","horbury-consort"] : []
+      : !s.area ? ["cathedral","horbury-consort","trinity-ossett-carols","south-ossett-carols"] : []
     : venue?.id==="cathedral" ? ["cathedral"] : [];
   const targeted=namedSources.length ? readCityVenues(window,{sourceIds:namedSources}) : Promise.resolve(null);
   const cityPreview = isCityGuidePreview();

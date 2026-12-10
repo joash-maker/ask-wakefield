@@ -5,6 +5,10 @@ process.env.VERCEL_ENV='preview';
 process.env.STATE_SIGNING_SECRET='carol-journey-test';
 const cathedral='https://www.wakefieldcathedral.org.uk/whats-happening/events/';
 const consort='https://www.stpetersconsort.co.uk/';
+const trinity='https://www.achurchnearyou.com/church/10848/service-and-events/events/1386364/';
+const south='https://www.achurchnearyou.com/church/18148/news/186910/christmas-services/';
+const event={'@type':'Event',name:'Trinity Church Carol Service Sunday 13th December 2026',startDate:'2026-12-13T18:00:00Z',endDate:'2026-12-13T19:30:00Z',location:{name:'TrinityChurch',address:{postalCode:'WF5 9DW'}}};
+const southHtml='<meta name="description" content="Christmas Services 2026"><div class="content"><p><b>CAROL SERVICE</b></p><p>Sunday 20th December - 6pm</p><p>Carols and mince pies.</p></div>';
 const listing=(title,day,hours)=>`<article class="item-container"><div class="info-container"><h4>${title}</h4><ul class="event-details"><li>${day}</li><li>${hours}</li></ul></div></article>`;
 const cathedralHtml=[
  listing('Yorkshire Philharmonic Choir - On Christmas Night','Saturday 12 Dec 2026','19:00 – 21:00'),
@@ -22,6 +26,8 @@ globalThis.fetch=async input=>{
  if(url===cathedral)return new Response(cathedralHtml);
  if(url===cathedral+'event-highlights/')return new Response('<section class="flexible-content"><h3>Yorkshire Philharmonic Choir - On Christmas Night</h3><p>Saturday 12th December</p><p>Traditional carols in the programme.</p></section>');
  if(url===consort)return new Response(consortHtml);
+ if(url===trinity)return new Response('<script type="application/ld+json">'+JSON.stringify(event)+'</script>');
+ if(url===south)return new Response(southHtml);
  return new Response('',{status:404});
 };
 const {default:api}=await import('../api/chat.js');
@@ -43,6 +49,15 @@ assert.ok(broad.sources.some(x=>x.url===consort));
 const weekend=await ask('Any carol concerts at Wakefield Cathedral this weekend?');
 assert.match(weekend.reply,/Yorkshire Philharmonic Choir[\s\S]*event-highlights/);
 assert.doesNotMatch(weekend.reply,/Horbury Church|19 December/);
+const ossett=await ask('What about Ossett?',broad);
+assert.match(ossett.reply,/Trinity Church Carol Service[\s\S]*13 December 2026[\s\S]*18:00/);
+assert.match(ossett.reply,/Christ Church South Ossett Carol Service[\s\S]*20 December 2026[\s\S]*18:00/);
+assert.doesNotMatch(ossett.reply,/14 December|Wakefield Cathedral|Horbury Church|free entry/i);
+assert.ok(ossett.sources.some(x=>x.url===trinity));
+assert.ok(ossett.sources.some(x=>x.url===south));
+const ossettSunday=await ask('Any carol services in Ossett this weekend?');
+assert.match(ossettSunday.reply,/Trinity Church Carol Service/);
+assert.doesNotMatch(ossettSunday.reply,/Christ Church South Ossett/);
 const horbury=await ask('What about Horbury?',broad);
 assert.match(horbury.reply,/Horbury Church/);
 assert.doesNotMatch(horbury.reply,/Civic Carol Service/);

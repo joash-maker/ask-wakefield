@@ -7,10 +7,8 @@
 <link rel="canonical" href="https://www.askwakefield.co.uk/activities">
   <meta name="description" content="Find after-school activities, sports, dance, theatre, coding, Scouts, tutoring, swimming, running, cricket, padel and community groups across the Wakefield district." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
-  <style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<style>
     :root{--red:#e61c5d;--red-lt:#ff4d7a;--ink:#111;--dim:#737373;--line:rgba(17,17,17,.11);--paper:#faf9f7;--soft:#f3f0ed;}
     *{box-sizing:border-box;margin:0;padding:0} html{scroll-behavior:smooth}
     body{font-family:'Syne',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
@@ -105,20 +103,13 @@ h1{font-size:clamp(37px,4.4vw,56px);line-height:1.06;letter-spacing:-.03em}
   };
 </script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
+<link rel="stylesheet" href="/brand-shell.css?v=20261210">
 </head>
-<body>
+<body class="aw-interior aw-directory">
   <a class="skip-filters" href="#activity-filters">Skip to activity filters</a>
-  <nav class="site-nav" aria-label="Main navigation">
-    <div class="nav-inner">
-      <a class="wordmark" href="/" aria-label="Ask Wakefield home">ask<span>wakefield</span><span aria-hidden="true">.</span></a>
-      <div class="nav-links">
-        <a href="/#discover">Explore the district</a>
-        <a href="/activities" aria-current="page">Clubs &amp; activities</a>
-        <a href="/submit-listing" class="nav-contribute">Get listed</a>
-        <a class="nav-ask" href="/#assistant">Ask a question</a>
-      </div>
-    </div>
-  </nav>
+  <!-- aw-site-nav:start -->
+<nav class="site-nav aw-interior-nav" aria-label="Main navigation"><div class="nav-inner"><a class="wordmark" href="/" aria-label="Ask Wakefield home">ask<span>wakefield</span><span aria-hidden="true">.</span></a><div class="nav-links"><a href="/#discover">Explore the district</a><a href="/activities" aria-current="page">Clubs &amp; activities</a><a class="nav-contribute" href="/#contribute">Get listed</a><a class="nav-ask" href="/#assistant">Ask a question</a></div></div></nav>
+<!-- aw-site-nav:end -->
 
   <header class="hero">
     <div class="wrap">
@@ -317,7 +308,38 @@ h1{font-size:clamp(37px,4.4vw,56px);line-height:1.06;letter-spacing:-.03em}
     </div>
   </main>
 
-  <footer><div class="wrap footer-in"><div><strong>Ask Wakefield</strong> is an independent local tool. “Source checked” does not mean a provider has been inspected, accredited or endorsed. Always confirm suitability, safeguarding, times, availability and prices directly with the provider.<br><span class="mono"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/accessibility">Accessibility</a> · <a href="/corrections">Corrections</a></span></div><div class="mono">Mediahubink Limited · Company No. 17218602 · Registered in England &amp; Wales<br>Registered office: 7 Tileyard North, Wakefield WF1 5FY</div></div></footer>
+  <!-- aw-site-footer:start -->
+<footer class="public-footer district-footer">
+  <div class="district-footer-main">
+    <div class="district-footer-brand">
+      <a class="wordmark" href="/"><img src="/icons/rhubarb-stalk.svg" width="24" height="28" alt=""> <strong>ask<span>wakefield</span><span aria-hidden="true">.</span></strong></a>
+      <p>An independent local guide to the Wakefield district.</p>
+      <p>For official council services, visit <a href="https://www.wakefield.gov.uk/">wakefield.gov.uk</a> or call <a href="tel:03458506506">0345 8 506 506</a>.</p>
+    </div>
+    <nav aria-label="Explore Ask Wakefield">
+      <h2>Explore</h2>
+      <a href="/#assistant">Ask a local question</a>
+      <a href="/#discover">Discover Wakefield</a>
+      <a href="/activities" aria-current="page">Clubs &amp; activities</a>
+      <a href="/submit-event">Submit an event</a>
+      <a href="/submit-listing">List your club or business</a>
+    </nav>
+    <nav aria-label="About and policies">
+      <h2>About &amp; policies</h2>
+      <a href="/for-organisations">For organisations</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/accessibility">Accessibility</a>
+      <a href="/corrections">Corrections</a>
+    </nav>
+  </div>
+  <div class="district-footer-bottom">
+    <p>Built by <a href="https://mediahubink.com">Mediahubink Limited</a> · <a href="mailto:hello@mediahubink.com">hello@mediahubink.com</a><br/>Company No. 17218602 · Registered in England &amp; Wales<br/>Registered office: 7 Tileyard North, Wakefield WF1 5FY</p>
+    <p class="aw-directory-note">“Source checked” does not mean a provider has been inspected, accredited or endorsed. Always confirm suitability, safeguarding, times, availability and prices directly with the provider.</p>
+  </div>
+</footer>
+<!-- aw-site-footer:end -->
 
 <script>
 (function(){

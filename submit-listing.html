@@ -7,8 +7,7 @@
 <link rel="canonical" href="https://www.askwakefield.co.uk/submit-listing">
   <meta name="description" content="Submit a Wakefield club, activity, class, community group or local business for review and possible inclusion in the Ask Wakefield directory."/>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=DM+Mono:wght@400;500&family=Syne:wght@400;600&display=swap" rel="stylesheet"/>
-  <style>
+<style>
     :root{--red:#e61c5d;--ink:#111;--dim:#747474;--line:rgba(17,17,17,.11);--paper:#faf9f7;--soft:#f3f0ed}
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Syne',sans-serif;background:var(--paper);color:var(--ink);min-height:100dvh}
@@ -55,14 +54,16 @@
   };
 </script>
 <script defer src="/_vercel/speed-insights/script.js"></script>
+<link rel="stylesheet" href="/brand-shell.css?v=20261210">
 </head>
-<body>
-<header>
-  <a class="logo-link" href="/"><div class="logo">Ask <em>Wakefield</em></div></a>
-  <a class="back-link" href="/activities">← Back to activities</a>
-</header>
+<body class="aw-interior aw-form">
+<a class="aw-skip" href="#page-content">Skip to main content</a>
+<!-- aw-site-nav:start -->
+<nav class="site-nav aw-interior-nav" aria-label="Main navigation"><div class="nav-inner"><a class="wordmark" href="/" aria-label="Ask Wakefield home">ask<span>wakefield</span><span aria-hidden="true">.</span></a><div class="nav-links"><a href="/#discover">Explore the district</a><a href="/activities">Clubs &amp; activities</a><a class="nav-contribute" href="/#contribute">Get listed</a><a class="nav-ask" href="/#assistant">Ask a question</a></div></div></nav>
+<!-- aw-site-nav:end -->
 
-<main class="page-wrap">
+<main id="page-content" class="page-wrap">
+  <a class="aw-context-link" href="/activities">← Back to activities</a>
   <div id="formState">
     <div class="page-sub">Grow the local directory</div>
     <h1 class="page-title">List your club, activity or business.</h1>
@@ -175,7 +176,37 @@
   </section>
 </main>
 
-<footer><span>Ask Wakefield · Independent local assistant<br><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/cookies">Cookies</a> · <a href="/accessibility">Accessibility</a> · <a href="/corrections">Corrections</a></span><span>Mediahubink Limited · Company No. 17218602 · Registered in England &amp; Wales<br>Registered office: 7 Tileyard North, Wakefield WF1 5FY</span></footer>
+<!-- aw-site-footer:start -->
+<footer class="public-footer district-footer">
+  <div class="district-footer-main">
+    <div class="district-footer-brand">
+      <a class="wordmark" href="/"><img src="/icons/rhubarb-stalk.svg" width="24" height="28" alt=""> <strong>ask<span>wakefield</span><span aria-hidden="true">.</span></strong></a>
+      <p>An independent local guide to the Wakefield district.</p>
+      <p>For official council services, visit <a href="https://www.wakefield.gov.uk/">wakefield.gov.uk</a> or call <a href="tel:03458506506">0345 8 506 506</a>.</p>
+    </div>
+    <nav aria-label="Explore Ask Wakefield">
+      <h2>Explore</h2>
+      <a href="/#assistant">Ask a local question</a>
+      <a href="/#discover">Discover Wakefield</a>
+      <a href="/activities">Clubs &amp; activities</a>
+      <a href="/submit-event">Submit an event</a>
+      <a href="/submit-listing" aria-current="page">List your club or business</a>
+    </nav>
+    <nav aria-label="About and policies">
+      <h2>About &amp; policies</h2>
+      <a href="/for-organisations">For organisations</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/cookies">Cookies</a>
+      <a href="/accessibility">Accessibility</a>
+      <a href="/corrections">Corrections</a>
+    </nav>
+  </div>
+  <div class="district-footer-bottom">
+    <p>Built by <a href="https://mediahubink.com">Mediahubink Limited</a> · <a href="mailto:hello@mediahubink.com">hello@mediahubink.com</a><br/>Company No. 17218602 · Registered in England &amp; Wales<br/>Registered office: 7 Tileyard North, Wakefield WF1 5FY</p>
+  </div>
+</footer>
+<!-- aw-site-footer:end -->
 <script>
 (function(){
   var form=document.getElementById('listingForm');

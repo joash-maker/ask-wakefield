@@ -1,7 +1,8 @@
-import { createQualityToken, qualityMode } from "../lib/chat/quality.js";
 import { runChatPipeline } from "../lib/chat/runtime.js";
 import {
   attachState,
+  createQualityToken,
+  qualityMode,
   readConversationState,
   requestStatus,
   sanitiseMessages,

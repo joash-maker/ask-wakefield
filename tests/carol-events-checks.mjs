@@ -7,6 +7,7 @@ const cathedral='https://www.wakefieldcathedral.org.uk/whats-happening/events/';
 const consort='https://www.stpetersconsort.co.uk/';
 const listing=(title,day,hours)=>`<article class="item-container"><div class="info-container"><h4>${title}</h4><ul class="event-details"><li>${day}</li><li>${hours}</li></ul></div></article>`;
 const cathedralHtml=[
+ listing('Yorkshire Philharmonic Choir - On Christmas Night','Saturday 12 Dec 2026','19:00 – 21:00'),
  listing('Advent Carol Service','Sunday 29 Nov 2026','15:00 – 16:00'),
  listing('Civic Carol Service','Wednesday 16 Dec 2026','19:00 – 21:00'),
  listing('Carols by Candlelight','Friday 18 Dec 2026','19:00 – 21:30'),
@@ -19,6 +20,7 @@ globalThis.fetch=async input=>{
  const url=String(input);
  if(url.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
  if(url===cathedral)return new Response(cathedralHtml);
+ if(url===cathedral+'event-highlights/')return new Response('<section class="flexible-content"><h3>Yorkshire Philharmonic Choir - On Christmas Night</h3><p>Saturday 12th December</p><p>Traditional carols in the programme.</p></section>');
  if(url===consort)return new Response(consortHtml);
  return new Response('',{status:404});
 };
@@ -38,6 +40,9 @@ assert.match(broad.reply,/Horbury Church[\s\S]*19:30/);
 assert.doesNotMatch(broad.reply,/couldn’t match|Wakefield Council|Advent Carol Service|Cancelled|ABBA|next seven days/);
 assert.ok(broad.sources.some(x=>x.url===cathedral));
 assert.ok(broad.sources.some(x=>x.url===consort));
+const weekend=await ask('Any carol concerts at Wakefield Cathedral this weekend?');
+assert.match(weekend.reply,/Yorkshire Philharmonic Choir[\s\S]*event-highlights/);
+assert.doesNotMatch(weekend.reply,/Horbury Church|19 December/);
 const horbury=await ask('What about Horbury?',broad);
 assert.match(horbury.reply,/Horbury Church/);
 assert.doesNotMatch(horbury.reply,/Civic Carol Service/);

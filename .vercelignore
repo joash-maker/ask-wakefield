@@ -2,4 +2,5 @@ docs/
 tests/
 scripts/*
 !scripts/build-chat.mjs
+!scripts/stamp-service-worker.mjs
 README-MERGED-DEMO.txt

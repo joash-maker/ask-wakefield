@@ -86,6 +86,7 @@ type FoodLocation = {area: string; streets?: string[]; station?: boolean; locali
 export function foodLocationReply(question: string, state: any): FoodLocation | undefined {
   const raw = identityText(question);
   const explicit = raw.match(/^(?:(?:where can i get|where can i find|find me|show me|any|some|good) )?(?:good )?(?:coffee(?: shops?)?|cafes?)(?: (?:on|near|around|by|in|at)) (.+)$/);
+  const isSoftProximity = /\b(?:near|around|nearby|close to)\b/i.test(question);
   if (!explicit && (state?.constraints?.eventFocus || state?.constraints?.outing?.anchor ||
     state?.topic !== "food" || !state.constraints?.coffeeDiscovery)) return;
   const q = (explicit?.[1] || raw
@@ -108,6 +109,11 @@ export function foodLocationReply(question: string, state: any): FoodLocation | 
   const town = townMap.get(q);
   if (town) return {area: town, locality: true};
   if (/^(?:wakefield )?(?:(?:the )?(?:city|town) cent(?:re|er)|central wakefield)$/.test(q))
+    return {area: "Wakefield city centre"};
+
+  // Soft proximity ("near", "around") should not hard-filter to an exact street.
+  // City-centre scope still returns verified open-now places; exact "on" stays strict.
+  if (isSoftProximity && /street|st\b|road|rd\b|lane|ln\b/i.test(q))
     return {area: "Wakefield city centre"};
 
   // An unqualified street is resolved in the current town, or Wakefield city.

@@ -8,7 +8,7 @@ const consort='https://www.stpetersconsort.co.uk/';
 const trinity='https://www.achurchnearyou.com/church/10848/service-and-events/events/1386364/';
 const south='https://www.achurchnearyou.com/church/18148/news/186910/christmas-services/';
 const event={'@type':'Event',name:'Trinity Church Carol Service Sunday 13th December 2026',startDate:'2026-12-13T18:00:00Z',endDate:'2026-12-13T19:30:00Z',location:{name:'TrinityChurch',address:{postalCode:'WF5 9DW'}}};
-const southHtml='<meta name="description" content="Christmas Services 2026"><div class="content"><p><b>CAROL SERVICE</b></p><p>Sunday 20th December - 6pm</p><p>Carols and mince pies.</p></div>';
+const southHtml='<meta name="description" content="Christmas Services 2026"><div class="content"><p><b>CAROL SERVICE</b></p><p>Sunday 20th December - 6pm</p><p>Carols and mince pies.</p><p>CHRISTINGLE</p><p>Thursday 24th December - 4pm</p><p>A family-friendly celebration.</p></div>';
 const listing=(title,day,hours)=>`<article class="item-container"><div class="info-container"><h4>${title}</h4><ul class="event-details"><li>${day}</li><li>${hours}</li></ul></div></article>`;
 const cathedralHtml=[
  listing('Yorkshire Philharmonic Choir - On Christmas Night','Saturday 12 Dec 2026','19:00 – 21:00'),
@@ -20,6 +20,22 @@ const cathedralHtml=[
  listing('ABBA Christmas','Saturday 19 Dec 2026','18:15 – 21:45'),
 ].join('');
 const consortHtml='<div class="dmRespCol"><h2>Christmas Concert</h2><p>Britten · Carols · Seasonal Favourites</p><p>Horbury Church, Horbury, Wakefield</p><p>19th December 2026 - 19:30 - Tickets £12</p></div>';
+const parish=(id,path)=>'https://www.achurchnearyou.com/church/'+id+'/service-and-events/'+path;
+const structured=(data)=>'<script type="application/ld+json">'+JSON.stringify(data)+'</script>';
+const service=(name,startDate,endDate,postalCode)=>({'@type':'Event',name,startDate,endDate,location:{address:{postalCode}}});
+const lupsetChristingle=parish(18189,'events/1381620/');
+const lupsetMass=parish(18189,'events/1381646/');
+const knottingley=parish(18170,'');
+const stJohn=parish(7365,'events/892256/');
+const fixtures=new Map([
+ [lupsetChristingle,service('Christingle','2026-12-13T16:00:00Z','2026-12-13T17:00:00Z','WF2 8AA')],
+ [lupsetMass,service('Midnight Mass','2026-12-24T23:30:00Z','2026-12-25T00:30:00Z','WF2 8AA')],
+ [stJohn,service('Christmas Eve Midnight Communion','2026-12-24T23:00:00Z','2026-12-24T23:59:00Z','WF1 2QU')],
+ [knottingley,{'@type':'Church',events:[
+  service('Christingle and Crib Service','2026-12-24T16:00:00Z','2026-12-24T17:00:00Z','WF11 9AN'),
+  service('Christingle in another town','2026-12-24T10:00:00Z','2026-12-24T11:00:00Z','LS1 1AA'),
+ ]}],
+]);
 globalThis.fetch=async input=>{
  const url=String(input);
  if(url.endsWith('/robots.txt'))return new Response('User-agent: *\nAllow: /');
@@ -28,6 +44,7 @@ globalThis.fetch=async input=>{
  if(url===consort)return new Response(consortHtml);
  if(url===trinity)return new Response('<script type="application/ld+json">'+JSON.stringify(event)+'</script>');
  if(url===south)return new Response(southHtml);
+ if(fixtures.has(url))return new Response(structured(fixtures.get(url)));
  return new Response('',{status:404});
 };
 const {default:api}=await import('../api/chat.js');
@@ -69,4 +86,25 @@ assert.match(no.reply,/couldn’t verify any matching carol services or concerts
 assert.doesNotMatch(no.reply,/Wakefield Council|Horbury Church/);
 const bins=await ask('When are bins collected and how do I report a missed bin?');
 assert.match(bins.reply,/bincollections[\s\S]*report-a-missed-bin/);
+const christmas=await ask("What's on at Wakefield Cathedral this Christmas?");
+assert.match(christmas.reply,/Civic Carol Service[\s\S]*16 December 2026/);
+assert.match(christmas.reply,/Lessons and Carols[\s\S]*24 December 2026/);
+assert.doesNotMatch(christmas.reply,/This week runs|Horbury|Advent Carol Service/);
+const mass=await ask('Midnight mass in Wakefield on Christmas Eve?');
+assert.match(mass.reply,/St John’s Church, Wakefield[\s\S]*23:00/);
+assert.match(mass.reply,/St George’s, Lupset[\s\S]*23:30/);
+assert.doesNotMatch(mass.reply,/Wakefield Council|South Ossett|25 December/);
+assert.ok(mass.sources.some(x=>x.url===lupsetMass));
+const christingle=await ask('Any Christingle services near Pontefract?');
+assert.match(christingle.reply,/Knottingley[\s\S]*24 December 2026[\s\S]*16:00/);
+assert.doesNotMatch(christingle.reply,/Lupset|Ossett|another town/);
+const tight=await ask('Any Christingle services in Pontefract?');
+assert.match(tight.reply,/couldn’t verify any Christingle services in Pontefract/);
+assert.doesNotMatch(tight.reply,/Knottingley|Wakefield Council/);
+const parishEve=await ask('Christingle on Christmas Eve in Ossett?');
+assert.match(parishEve.reply,/South Ossett[\s\S]*24 December 2026[\s\S]*16:00/);
+assert.doesNotMatch(parishEve.reply,/Carol Service|18:00/);
+const tooLate=await ask('Midnight Mass on Christmas Day?');
+assert.match(tooLate.reply,/couldn’t verify/);
+assert.doesNotMatch(tooLate.reply,/Lupset|23:30/);
 console.log('Carol services, concerts, date and town follow-ups, strict filters and independent council signposting pass.');

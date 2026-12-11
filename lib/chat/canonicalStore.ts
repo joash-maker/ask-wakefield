@@ -1,3 +1,4 @@
+import { activityMatch, christmasMarketMatch, generalMarketMatch, reviewedActivityCards } from "../events/activity-search.js";
 import {nearPontefract, seasonalServiceTitles} from "../events/seasonal-services.js";
 import { namedMenuAnswer } from "./namedMenu.ts";
 import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
@@ -582,6 +583,10 @@ async function events(
         ? "half-term-dates-needed"
         : "no-prior-list",
     );
+  const activity = typeof s.constraints.eventActivity === "string" ? s.constraints.eventActivity : null;
+  const marketRequested = s.includeCategories.includes("christmas-market");
+  const generalMarkets = s.includeCategories.includes("market");
+  const scopedDiscovery = Boolean(activity || marketRequested || generalMarkets);
   const venue=eventVenue(s.constraints.venueScope);
   const carols=s.includeCategories.includes("carols");
   const serviceKind = s.includeCategories.find(c => c === "christingle" || c === "midnight-mass");
@@ -609,17 +614,18 @@ async function events(
   const datedDistrict = !s.area && (window.kind === "day" || Boolean(s.weekday));
   const cityEnabled=(s.area==="Wakefield city centre" || datedDistrict)&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
     (process.env.VERCEL_ENV==="production"&&process.env.AW_CITY_VENUES!=="false"));
-  const specificCityDay=(cityEnabled||venue)&&s.weekday?weekdayInWindow(s.weekday,window):null;
+  const specificCityDay=(cityEnabled||venue||scopedDiscovery)&&s.weekday?weekdayInWindow(s.weekday,window):null;
   const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
   // Recheck a newly requested day against the full venue listings, not the
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
     !specificCityDay &&
-    !carols && !serviceKind &&
+    !carols && !serviceKind && !scopedDiscovery &&
     !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
+  let blocked = null;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
   if (follow)
@@ -628,7 +634,8 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
+    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:scopedDiscovery || cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
+    blocked = !Array.isArray(catalogueResult) ? catalogueResult?.blocked : null;
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (carols || serviceKind || venue?.id==="cathedral") {
       const organizer=await targeted;
@@ -748,6 +755,19 @@ async function events(
     raw=raw.filter(r=>seasonalServiceTitles[serviceKind].test(r.title || "") && r.startDate && r.sourceUrl)
       .map(r=>({...r,categories:[...new Set([...(r.categories||[]),serviceKind])]}));
   }
+  const reviewed = scopedDiscovery ? reviewedActivityCards(lookupWindow.today) : [];
+  const eligibleReviewed: typeof reviewed = (blocked ? respectCatalogueReview(reviewed,blocked) : reviewed).filter((r: (typeof reviewed)[number])=>!raw.some(c=>normal(c.title)===normal(r.title) && (c.availability==="sold-out" || ["cancelled","postponed"].includes(c.status))));
+  if (scopedDiscovery) {
+    const matchesTopic = (record: any) => marketRequested ? christmasMarketMatch(record) : generalMarkets ? generalMarketMatch(record) : activityMatch(record, activity);
+    // Keep review exclusions and sold-out source records from being overwritten.
+    const reviewedInWindow = eligibleReviewed.filter(r=>matchesTopic(r));
+    // The dated, organiser-checked supplements beat less specific copies.
+    const sameListing = (a: any, b: any) => normal(a.title)===normal(b.title) ||
+      ((marketRequested || generalMarkets) && christmasMarketMatch(a) && /tileyard/i.test(a.venue || "") && /tileyard/i.test(b.venue || ""));
+    raw = [...raw.filter(r=>matchesTopic(r)&&!reviewedInWindow.some(c=>sameListing(r,c))), ...reviewedInWindow];
+    if (s.area) raw = raw.filter(r=>r.area===s.area || (s.area==="Wakefield city centre" ? eventInWakefieldCity(r) :
+      normal([r.title,r.venue,r.address].join(" ")).includes(normal(s.area))));
+  }
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
   const inCity = (r: any) => eventInWakefieldCity(r) || Boolean(serviceKind && r.sourceId === "st-john-midnight");
   if (s.area === "Wakefield city centre") raw = raw.filter(inCity);
@@ -787,11 +807,11 @@ async function events(
   if (s.area && s.area !== "Wakefield city centre") {
     const town = s.area.toLowerCase();
     const there = selected.filter((r) =>
-      [r.title, r.venue, r.address].join(" ").toLowerCase().includes(town),
+      [r.title, r.venue, r.address, r.fields.area].join(" ").toLowerCase().includes(town),
     );
     const nearby = nearPontefractChristingle ? selected.filter(r => /knottingley/i.test(r.venue || "")) : [];
-    if (there.length || carols || serviceKind) selected = [...there,...nearby.filter(r=>!there.includes(r))];
-    else if (selected.length) otherArea = s.area;
+    if (there.length || carols || serviceKind || scopedDiscovery) selected = [...there,...nearby.filter(r=>!there.includes(r))];
+    else if (selected.length && !scopedDiscovery) otherArea = s.area;
   }
   if (!venue && /\bat\b/i.test(s.question)) {
     const asked = normal(s.question);
@@ -864,7 +884,7 @@ async function events(
     (!s.family || (Boolean(r.familyVerified) && s.ages.every(age =>
       (r.fields.minAge == null || age >= r.fields.minAge) &&
       (r.fields.maxAge == null || age <= r.fields.maxAge)))) &&
-    s.includeCategories.every((c) => r.categories.includes(c)) &&
+    s.includeCategories.every((c) => c==="market" ? generalMarketMatch(r) : r.categories.includes(c)) &&
     !s.excludeCategories.some((c) => r.categories.includes(c));
   selected = selected.filter(matches);
   // An empty day still deserves a way forward: name the next day in the same
@@ -934,6 +954,14 @@ async function events(
           endDate: (r.endDate || r.startDate)!,
         }))
     : [];
+  // Offer a confirmed later session separately, never as a match for the
+  // requested day. Keep the same activity, place, cost and audience filters.
+  const laterActivity = activity && !selected.length ? eligibleReviewed
+    .filter(r=>activityMatch(r,activity) && (!venue || atEventVenue(r,venue)) &&
+      (!s.area || r.area===s.area || (s.area==="Wakefield city centre" && inCity(r))))
+    .flatMap(r=>r.sessionTimes.map(session=>({ record:canonicalise({...r,dates:[session.date],start:session.start,end:session.end}),session })))
+    .filter(({record,session})=>session.date>(chosen || lookupWindow.end) && matches(record))
+    .sort((a,b)=>a.session.date.localeCompare(b.session.date))[0] : null;
   const updated = records.map((r) => selected.find((c) => c.id === r.id) || r);
   return {
     ...base(
@@ -943,6 +971,8 @@ async function events(
       {
         allRecords: updated,
         nextMatch,
+        activity,
+        laterActivity,
         liveMusicToo,
         alsoRunning,
         cityCoveragePartial,

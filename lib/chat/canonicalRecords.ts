@@ -1,3 +1,4 @@
+import { christmasMarketMatch } from "../events/activity-search.js";
 import type { CanonicalRecord } from "./types.ts";
 import { resolvePlace } from "./entityIdentity.ts";
 import { musicEventCard } from "../event-week-window.js";
@@ -64,7 +65,7 @@ export function canonicalise(
   const start = Object.hasOwn(raw, "start") ? raw.start : raw.startTime || null,
     end = Object.hasOwn(raw, "end") ? raw.end : raw.endTime || null;
   const categories = Array.isArray(raw.categories) ? [...raw.categories] : [];
-  if (kind === "event" && /\b(?:christmas|festive)\s+markets?\b/i.test(title) && !categories.includes("christmas-market"))
+  if (kind === "event" && christmasMarketMatch({title, categories}) && !categories.includes("christmas-market"))
     categories.push("christmas-market");
   if (musicEventCard(raw) && !categories.includes("music"))
     categories.push("music");

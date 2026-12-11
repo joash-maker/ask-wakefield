@@ -1,3 +1,4 @@
+import { activityTopic } from "../events/activity-search.js";
 import { christmasWindow, seasonalServiceKind } from "../events/seasonal-services.js";
 import { localActivitiesDelta } from "./localActivities.ts";
 import { districtGuideDelta } from "./districtGuide.ts";
@@ -206,13 +207,15 @@ export async function extractIntentAndDelta(
   const carols = /\b(?:christmas carols?|carols by candlelight|carols? (?:services?|concerts?|singing|sung)|lessons and carols|(?:hear|sing|singing|any|find) (?:some |the )?carols|carols? (?:at|in|near|on|this|next))\b/i.test(q) || /^carols[?!. ]*$/i.test(q.trim());
   const serviceKind = seasonalServiceKind(q);
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
+  const generalMarkets = !christmasMarkets && /^(?:(?:are there|show me) )?(?:(?:any|what|which|local) )?markets?\b/i.test(q);
+  const workshop = !/\b(?:how to|instructions|tutorial|at home|what (?:winter|summer|spring|autumn) festivals? feature)\b/i.test(q) ? activityTopic(q) : null;
   const datedLeisure = datedLeisureRequest(q);
   const familyDiscovery = isLeisureDiscovery(q) &&
     /\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q);
   const asksForPlaces = /\b(?:somewhere|(?:a |any )?places?)\s+to\s+take\b|\bwhere\s+(?:can|should|could)\s+(?:i|we)\s+take\b/i.test(q);
   const isEvent =
     datedLeisure || familyDiscovery ||
-    christmasMarkets || carols || serviceKind ||
+    christmasMarkets || generalMarkets || carols || serviceKind || workshop ||
     /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(q) ||
     music;
   const isGuide =
@@ -409,7 +412,9 @@ export async function extractIntentAndDelta(
   if (
     !range &&
     weekday &&
-    (!previous.dateRange || previous.dateRange.kind === "day")
+    (!previous.dateRange || previous.dateRange.kind === "day" ||
+      ((workshop || previous.constraints.eventActivity || previous.includeCategories.some(c=>c==="market" || c==="christmas-market")) &&
+        (weekdayInWindow(weekday,previous.dateRange) || "") < cal.today))
   ) {
     const base = new Date(cal.today + "T12:00:00Z");
     const target = [
@@ -639,6 +644,26 @@ export async function extractIntentAndDelta(
     delta.topic === "events"
   )
     delta.operation = "discover";
+  // An activity refinement searches the full catalogue, not the old shortlist.
+  // A date-only follow-up keeps the activity and all other requirements.
+  if (generalMarkets && !namedEvent && !asksParking) {
+    delta.includeCategories = ["market"];
+    delta.anyCategory = true;
+    delta.operation = "discover";
+    delta.clearSelection = true;
+    if (!delta.dateRange && !previous.dateRange && !weekday)
+      delta.dateRange = eventWeekWindow("next seven days");
+  }
+  if (workshop && !namedEvent && !asksParking) {
+    delta.topic = "events";
+    delta.operation = "discover";
+    delta.clearSelection = true;
+    delta.anyCategory = true;
+    delta.requirements = {...delta.requirements, eventActivity: workshop};
+    // Leave an undated fresh question on the existing live topic-search path.
+  } else if (topic === "events" && (delta.resetFilters || (broad && !delta.reference && !namedEvent && delta.freeOnly===undefined && delta.paidOnly===undefined) || christmasMarkets || generalMarkets || carols || serviceKind)) {
+    delta.requirements = {...delta.requirements, eventActivity: null};
+  }
   // Structured interpretation belongs to this stage. A planner may supply
   // intent fields, never record facts, prose or URLs.
   const station =

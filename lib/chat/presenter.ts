@@ -309,6 +309,22 @@ export function renderResponse(payload: VerifiedPayload) {
         reply = `I haven’t found a live performance listed for ${when} in the listings I checked.`;
       else reply = "Here are the live performances I found.\n\n" + reply;
     }
+    if (ctx.activity && !ctx.unsupported && state.dateRange) {
+      const range = state.dateRange;
+      const date = state.weekday ? dayInRange(state) : range.start === range.end ? range.start : null;
+      const when = date ? dateLabel(date) : dateLabel(range.from) + " to " + dateLabel(range.end);
+      if (!records.length) {
+        reply = `I couldn’t verify any ${ctx.activity} sessions ${state.area ? "in " + state.area : "in the Wakefield district"} for ${when}.`;
+        const later = ctx.laterActivity;
+        if (later?.record.sourceUrl) {
+          const {record:r,session:t}=later;
+          reply += `\n\nNext confirmed date I found: [${r.title}](${r.sourceUrl}) at ${r.venue}, ${dateLabel(t.date)}, ${t.start}${t.end ? "–" + t.end : ""}. ${r.fields.activityNote || ""}`;
+          sources.push({title:r.title+" - organiser",url:r.sourceUrl});
+        }
+      } else if (records.some(r=>r.fields.activityNote)) {
+        reply += "\n\n" + [...new Set(records.map(r=>r.fields.activityNote).filter(Boolean))].join(" ");
+      }
+    }
     const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
     if (running.length && !state.family) {
       const block =
@@ -332,7 +348,7 @@ export function renderResponse(payload: VerifiedPayload) {
       reply += `\n\n[${m.title}](${m.url}) advertises live music${m.start && m.end ? " and is listed " + m.start + "–" + m.end : ""} that day. I haven’t confirmed which acts play or when.`;
       sources.push({ title: m.title + " - official event page", url: m.url });
     }
-    if (ctx.nextMatch && !ctx.unsupported && !state.family)
+    if (ctx.nextMatch && !ctx.activity && !ctx.unsupported && !state.family)
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     const visitIdeas = !records.length && !ctx.unsupported && ctx.familyVisitIdeas;
     if (visitIdeas) {
@@ -830,6 +846,8 @@ export function renderResponse(payload: VerifiedPayload) {
         / Check the event page for individual session dates and times\./g,
         "",
       );
+    if (!ctx.unsupported && (ctx.laterActivity || records.some(r=>r.fields.parser === "reviewed-district-discovery")))
+      reply += "\n\nSome listings were checked on 11 December. Confirm details on the organiser’s page before travelling.";
     if (!ctx.unsupported && records.some(r=>r.fields.parser === "reviewed-christmas-service"))
       reply += "\n\nI couldn’t recheck every organiser’s page just now. Some times were last checked on 10 December. Confirm on the organiser’s page before travelling.";
     else if (ctx.cityCoveragePartial && !ctx.unsupported) reply += "\n\nI couldn’t fully check every venue, so there may be other events.";

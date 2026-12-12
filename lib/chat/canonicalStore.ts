@@ -1,3 +1,4 @@
+import { identityText } from "./entityIdentity.ts";
 import {nearPontefract, seasonalServiceTitles} from "../events/seasonal-services.js";
 import { namedMenuAnswer } from "./namedMenu.ts";
 import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
@@ -1428,6 +1429,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const needs = s.needs.length ? s.needs : ["coffee"];
   const requested = s.placeTime;
+  const restaurantOnly = s.constraints.restaurantSearch === true && needs.length === 1 && needs[0] === "food";
   const coffeeStreets = foodStreets(s.constraints.coffeeStreets);
   const scopedCentres = s.area === "Wakefield city centre" ? foodCentres(s.constraints.coffeeCentres) : [];
   const coffeeLocation = s.area && s.area === s.constraints.coffeeLocation ? s.area : null;
@@ -1449,7 +1451,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
+    { area: s.area, needs, restaurantOnly, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1473,7 +1475,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
           openingHours: p.weekdayDescriptions,
           services: [
             ...(p.servesCoffee ? ["coffee"] : []),
-            ...(p.servesLunch || p.servesDinner ? ["food", "snack"] : []),
+            ...(p.servesLunch || p.servesDinner ? ["food", "snack"] : restaurantOnly ? ["food"] : []),
             ...(p.servesDessert ? ["dessert"] : []),
             ...(p.hotChocolateVerified ? ["hot_chocolate"] : []),
           ],
@@ -1543,6 +1545,15 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     );
   if (s.operation === "hours" && s.viewIds.length)
     records = records.filter((r: any) => s.viewIds.includes(r.id));
+  if (restaurantOnly && !records.length && !requested && !s.weekday && !s.timeWindow && !s.restrictions.length &&
+      !coffeeStreets.length && !scopedCentres.length && (!s.area || s.area === "Wakefield city centre")) {
+    const reviewed = new Set(["AW-R011","AW-R004","AW-R008","AW-R010"]);
+    const shown = new Set(s.operation === "more" ? s.constraints.coffeeDiscovery?.shownIds || [] : []);
+    const closed = new Set((context?.closedPlaces || []).map((p:any) => identityText(p.name)));
+    records = PLACES.filter(p=>reviewed.has(p.id) && p.source && !closed.has(identityText(p.name)))
+      .map(p=>canonicalise({...p,title:p.name, sourceUrl:p.source, centreReason:p.type, openingHours:null, services:["food"]},"place"))
+      .filter(r=>!shown.has(r.id));
+  }
   const isPontefractShortlist = s.area === "Pontefract" && (!coffeeLocation || coffeeLocation === "Pontefract") && !coffeeStreets.length &&
     !scopedCentres.length && !strict && !requested && !s.weekday && !s.timeWindow &&
     !s.restrictions.length && needs.length===1 && needs[0]==="coffee" && s.operation!=="hours";
@@ -1712,6 +1723,10 @@ export async function queryAndFilterCanonicalRecords(
   // cannot call the prose model; it is still bound and rendered by stages 4.
   const safe = requirementAnswer(state.question, oldState(state));
   if (safe) return guidance(safe)!;
+  if (state.selectedId === "AW-R011" && delta.selectedId === "AW-R011" && state.operation === "detail") {
+    const named = await namedPlace(state);
+    if (named) return named;
+  }
   if (selectedLocalPlace(state) && ["hours", "parking"].includes(state.operation) &&
       !state.constraints.outing?.anchor && !state.constraints.eventFocus &&
       !strictPlaceEvidence(state.question)) {

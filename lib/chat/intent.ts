@@ -68,6 +68,11 @@ export async function extractIntentAndDelta(
         q,
       ),
   };
+  const dishInWakefield = /^(?:(?:where (?:can|could) (?:i|we) (?:get|eat|find)|(?:find|recommend) (?:me )?|any)\s+)?(?:some )?gyros(?: (?:in|near) (?:the )?wakefield(?: city centre| district)?)?[?!. ]*$/i.test(q);
+  if (dishInWakefield) return {
+    ...delta, topic:"food", newTopic:true, operation:"detail",
+    area:"Wakefield city centre", selectedId:"AW-R011", selectedName:"Gyros Bros",
+  };
   const clockRequirement = requestedPlaceTimeConstraint([
     { role: "user", content: q },
   ]);
@@ -287,7 +292,7 @@ export async function extractIntentAndDelta(
   }
   const place =
     PLACES.find((p) => (" " + n + " ").includes(" " + norm(p.name) + " ")) ||
-    resolvePlace({name: q.replace(/^(?:what about|how about|tell me about)\s+/i, "")}) ||
+    resolvePlace({name: q.replace(/^(?:what about|how about|tell me about|where is)\s+/i, "").replace(/[?!. ]+$/, "")}) ||
     (/\bhaus\b/i.test(q)
       ? PLACES.find((p) => p.name === "Haus Coffee & Plants")
       : null);
@@ -490,6 +495,17 @@ export async function extractIntentAndDelta(
     delta.ages = [];
   }
   if (needs.length) delta.needs = needs;
+  const restaurantQuery = needs.length === 1 && needs[0] === "food" &&
+    /\b(?:places? to eat|restaurants?)\b/i.test(q) && !delta.selectedId;
+  if (needs.length || delta.selectedId) {
+    delta.requirements = {...delta.requirements, restaurantSearch: restaurantQuery};
+    if (restaurantQuery) {
+      delta.clearSelection = true;
+      delta.needs = ["food"];
+      delta.excludeNeeds = ["coffee", "snack", "hot_chocolate", "dessert"];
+    }
+  }
+
   if (/food\s+or\s+(?:a\s+)?coffee/i.test(q)) delta.needs = ["coffee"];
   if (
     /\b(?:(?:no|without|skip(?: the)?)\s+coffee|(?:just|only) desserts?)\b/i.test(

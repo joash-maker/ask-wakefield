@@ -267,6 +267,7 @@ export function commitRetrievedState(
     "eventFocus",
     "outing",
     "coffeeDiscovery",
+    "restaurantSearch",
     "namedLocalPlace",
     "namedMenuVenue",
     "activitySearch",

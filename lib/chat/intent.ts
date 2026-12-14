@@ -188,7 +188,7 @@ export async function extractIntentAndDelta(
       ...(visitDate ? {dateRange:visitDate} : {}),
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
-  const genericOpen = /^(?:and |so |what about )?(?:(?:is (?:there )?)?(?:anything|anywhere) (?:still )?open|what(?:['’]s| is) open)(?: (?:right )?now)?(?: (?:in|near) [a-z ]{2,32})?[?!. ]*$/i.test(q);
+  const genericOpen = /^(?:and |so |what about )?(?:(?:is (?:there )?)?(?:anything|anywhere)(?: else)? (?:still )?open|what(?:['’]s| is) open)(?: (?:right )?now)?(?: (?:in|near) [a-z ]{2,32})?[?!. ]*$/i.test(q);
   const mealOpen = /\b(?:food|caf[eé]s?|coffee|restaurants?|takeaways?|places? to eat|somewhere to eat)\b/i.test(q) &&
     !/\b(?:events?|market|festival|pharmacy|chemist|family|kids?|gluten|allerg\w*|vegan|wheelchair|accessible|halal|parking|station|after|before)\b/i.test(q);
   if ((clockRequirement?.mode === "now" || genericOpen) && !/\b(?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|after|before|later|next|weekend|at \d|market|festival|pharmacy|chemist|library|supermarket|swimming|car park)\b/i.test(q) && !exactVenue && (genericOpen || mealOpen && !/^(?:is|does) (?!there\b|any\b|anywhere\b|anything\b)/i.test(q))) {
@@ -199,9 +199,11 @@ export async function extractIntentAndDelta(
       /\b(?:wakefield city|city centre|in town|central wakefield)\b/i.test(q) ? "Wakefield city centre" :
       /\bwakefield(?: district)?\b/i.test(q) ? null : previous.topic === "food" ? previous.area : null);
     const preserveScope = !locationWords && area === previous.area && previous.topic === "food";
-    const inherited = previous.topic === "food" && Boolean(previous.needs.length);
+    const inherited = previous.topic === "food" ? previous.needs : [];
+    const lastCategory = /\b(?:cafe|coffee|espresso|bakery)\b/i.test(priorPlace?.type || "") ? "coffee"
+      : /\b(?:restaurant|deli|takeaway|diner|pizzeria)\b/i.test(priorPlace?.type || "") ? "food" : null;
     const needs = mealOpen ? [/\b(?:caf[eé]s?|coffee)\b/i.test(q) ? "coffee" : "food"]
-      : inherited ? previous.needs : [];
+      : inherited.length ? inherited : lastCategory ? [lastCategory] : [];
     if (needs.length && needs.every(n=>n==="coffee" || n==="food")) return {...delta,topic:"food",operation:"filter",
       newTopic:previous.topic!=="food",clearSelection:true,area,weekday:null,dateRange:null,placeTime:{mode:"now"},needs,
       requirements:{...delta.requirements,checkedOpenSearch:true,restaurantSearch:needs[0]==="food",
@@ -209,7 +211,7 @@ export async function extractIntentAndDelta(
         coffeeStreets:local?.streets ?? (preserveScope ? previous.constraints.coffeeStreets : []),
         coffeeCentres:local?.centres ?? (preserveScope ? previous.constraints.coffeeCentres : []),
         coffeeLocation:local?.locality ? local.area : preserveScope ? previous.constraints.coffeeLocation : null}};
-    if (!needs.length && genericOpen && !/\b(?:events?|market|pharmacy|chemist|library|supermarket|swimming|shops?|car park)\b/i.test(q) && previous.topic === "general")
+    if (!needs.length && genericOpen && !/\b(?:events?|market|pharmacy|chemist|library|supermarket|swimming|shops?|car park)\b/i.test(q) && ["general","food"].includes(previous.topic))
       return {...delta,operation:"clarify",requirements:{...delta.requirements,openKindClarification:true}};
   }
   const foodLocation = foodLocationReply(q, previous);

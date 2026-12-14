@@ -98,6 +98,9 @@ try{
  const leeds=await ask('Any restaurants open now in Leeds?');
  assert.match(leeds.reply,/outside that area/);
  assert.doesNotMatch(leeds.reply,/Fixture/);
+ const otherAfterVenue=await ask('Anything else open now?',fresh);
+ assert.match(otherAfterVenue.reply,/Open Fixture/);
+ assert.doesNotMatch(otherAfterVenue.reply,/Gyros Bros/);
  const openAsk=await ask('Is anything open now?');
  assert.match(openAsk.reply,/somewhere to eat, a café, or something else/);
  provideOpen=false;

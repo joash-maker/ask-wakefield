@@ -23,3 +23,11 @@ Hold back different unverified trading names sharing a full address in the same
 shortlist; for example, [Woody’s](https://woodyswakefield.com/woodys/contact) and
 [Munchiz](https://munchizwakefield.com/) both advertise 16 Wood Street. The evidence
 does not identify which business is current or establish two walk-in entrances.
+
+For open-now coffee-shop searches, check the primary venue category and favour
+Wakefield city and its outskirts before the wider district. The
+[Calder Park Starbucks operator page](https://www.starbucks.co.uk/store-locator/16939)
+is a bounded first-party check for a late-opening drive-through, not proof of live
+service. Use only the exact operator branch and a same-date schedule covering the
+current London time; discard stale, conflicting, unavailable or closed evidence.
+No expansion to unrelated areas or automatic publication of copied schedules.

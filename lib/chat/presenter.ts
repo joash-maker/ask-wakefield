@@ -695,7 +695,7 @@ export function renderResponse(payload: VerifiedPayload) {
         ? [...districtGroups].map(([label, picks]) => `**${label}**\n${picks.map(renderCafe).join("\n\n")}`).join("\n\n")
         : records.map(renderCafe).join("\n\n");
     reply = records.length
-      ? `${diningLabel ? diningLabel[0].toUpperCase()+diningLabel.slice(1) : state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
+      ? `${diningLabel ? diningLabel[0].toUpperCase()+diningLabel.slice(1) : state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly || records.some(r=>r.fields.publishedCoffeeHours) ? ", listed open now" : timeNote || ""}:\n\n` + cards
       : time?.mode === "now"
         ? `I couldn’t verify any ${diningLabel || (state.needs.includes("food") ? "places to eat" : "coffee shops")} listed as open now ${relation} ${scope}.`
       : ctx.strict
@@ -705,7 +705,9 @@ export function renderResponse(payload: VerifiedPayload) {
       const what = state.operation === "more" ? "any more coffee shops" : "coffee shops";
       reply = `I couldn’t verify ${what} ${relation} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
     }
-    if (time?.mode === "now" && records.length) reply += "\n\nListed opening status can change. Check the branch before travelling; opening hours don’t confirm the kitchen is still serving.";
+    if (time?.mode === "now" && records.length && ctx.checkedCoffeeNow)
+      reply += "\n\nOpening status and published hours can change. Check the branch before travelling.";
+    else if (time?.mode === "now" && records.length) reply += "\n\nListed opening status can change. Check the branch before travelling; opening hours don’t confirm the kitchen is still serving.";
     if (ctx.strict && records.length)
       reply += "\n\n" + records.map(r => `[${r.title} menu](${r.fields.hotChocolateSource})`).join("\n") +
         "\n\nThose are published branch hours, not a guarantee of availability on the day.";

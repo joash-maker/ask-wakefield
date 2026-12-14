@@ -213,7 +213,8 @@ export async function extractIntentAndDelta(
     const town = q.match(/\b(pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby)\b/i)?.[1];
     const locationWords = q.match(/\b(?:in|on|near|around|at|by)\s+([\p{L} .,'’&-]+?)(?:\s+(?:open (?:right )?now|(?:right )?now))?[?!. ]*$/iu)?.[1]?.trim();
     const local = locationWords ? foodLocationReply("coffee in " + locationWords, previous) : undefined;
-    const area = local?.area ?? (town ? town[0].toUpperCase()+town.slice(1).toLowerCase() :
+    const nearCalder = /\b(?:near|around|by)\s+(?:denby dale road|calder park|durkar)\b/i.test(q);
+    const area = nearCalder ? "Calder Park and Durkar" : local?.area ?? (town ? town[0].toUpperCase()+town.slice(1).toLowerCase() :
       /\b(?:wakefield city|city centre|in town|central wakefield)\b/i.test(q) ? "Wakefield city centre" :
       /\bwakefield(?: district)?\b/i.test(q) ? null : previous.topic === "food" ? previous.area : null);
     const preserveScope = !locationWords && area === previous.area && previous.topic === "food";
@@ -229,7 +230,7 @@ export async function extractIntentAndDelta(
       newTopic:previous.topic!=="food",clearSelection:true,area,weekday:null,dateRange:null,placeTime:{mode:"now"},needs,
       requirements:{...delta.requirements,checkedOpenSearch:true,restaurantSearch:needs[0]==="food",nowDining,
         cuisine:mealOpen ? null : previous.constraints.cuisine ?? null,eventFocus:null,outing:null,
-        coffeeStreets:local?.streets ?? (preserveScope ? previous.constraints.coffeeStreets : []),
+        coffeeStreets:(nearCalder ? [] : local?.streets) ?? (preserveScope ? previous.constraints.coffeeStreets : []),
         coffeeCentres:local?.centres ?? (preserveScope ? previous.constraints.coffeeCentres : []),
         coffeeLocation:local?.locality ? local.area : preserveScope ? previous.constraints.coffeeLocation : null}};
     if (!needs.length && genericOpen && !/\b(?:events?|market|pharmacy|chemist|library|supermarket|swimming|shops?|car park)\b/i.test(q) && ["general","food"].includes(previous.topic))

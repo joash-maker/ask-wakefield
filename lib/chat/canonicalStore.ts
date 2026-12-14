@@ -1,4 +1,5 @@
 import { identityText } from "./entityIdentity.ts";
+import { activityMatch, christmasMarketMatch, generalMarketMatch, reviewedActivityCards } from "../events/activity-search.js";
 import {nearPontefract, seasonalServiceTitles} from "../events/seasonal-services.js";
 import { namedMenuAnswer } from "./namedMenu.ts";
 import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
@@ -523,6 +524,16 @@ async function events(
     return base([], "no-prior-list", "no-prior-list", {
       recordsReplace: false,
     });
+  if (s.operation === "parking" && !s.selectedId && !s.selectedName &&
+      s.constraints.venueScope === "theatre") {
+    return guidance({
+      reply:"For Theatre Royal Wakefield, the theatre lists Merchant Gate Multi-Storey (WF1 2QN) and Unity House (WF1 1ED) among its nearest car parks. Check the operator’s current charges and opening hours before you go. I can’t check live spaces.",
+      sources:[
+        {title:"Theatre Royal Wakefield getting here",url:"https://www.theatreroyalwakefield.co.uk/visiting/getting-here"},
+        {title:"Merchant Gate charges and opening hours",url:"https://www.wakefield.gov.uk/roads-and-travel/parking/car-parks-across-the-district/merchant-gate-car-park/"},
+      ],
+    },"theatre-parking-from-venue")!;
+  }
   if (s.operation === "parking" && !s.selectedId && !s.selectedName)
     return base([], "event-choice", "event-parking-choice", {
       pendingEventParking: true,
@@ -569,7 +580,7 @@ async function events(
   }
   const familyVisitIdeas = s.family && !s.paidOnly &&
     s.constraints.familyVisitDiscovery !== false &&
-    !s.includeCategories.length && !s.restrictions.length &&
+    !s.includeCategories.length && !s.restrictions.length && !s.constraints.eventSetting &&
     (!s.area || s.area === "Wakefield city centre") &&
     !/\b(?:wheelchair|accessible|dogs?|live (?:music|events))\b/i.test(s.question);
   const window = s.dateRange;
@@ -583,6 +594,11 @@ async function events(
         ? "half-term-dates-needed"
         : "no-prior-list",
     );
+  const activity = typeof s.constraints.eventActivity === "string" ? s.constraints.eventActivity : null;
+  const marketRequested = s.includeCategories.includes("christmas-market");
+  const generalMarkets = s.includeCategories.includes("market");
+  const setting = s.constraints.eventSetting;
+  const scopedDiscovery = Boolean(activity || marketRequested || generalMarkets || setting);
   const venue=eventVenue(s.constraints.venueScope);
   const carols=s.includeCategories.includes("carols");
   const serviceKind = s.includeCategories.find(c => c === "christingle" || c === "midnight-mass");
@@ -610,17 +626,18 @@ async function events(
   const datedDistrict = !s.area && (window.kind === "day" || Boolean(s.weekday));
   const cityEnabled=(s.area==="Wakefield city centre" || datedDistrict)&&(cityPreview||process.env.AW_CITY_VENUES==="true"||
     (process.env.VERCEL_ENV==="production"&&process.env.AW_CITY_VENUES!=="false"));
-  const specificCityDay=(cityEnabled||venue)&&s.weekday?weekdayInWindow(s.weekday,window):null;
+  const specificCityDay=(cityEnabled||venue||scopedDiscovery)&&s.weekday?weekdayInWindow(s.weekday,window):null;
   const lookupWindow=specificCityDay?{...window,start:specificCityDay,end:specificCityDay,from:specificCityDay,kind:"day" as const}:window;
   // Recheck a newly requested day against the full venue listings, not the
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
     !specificCityDay &&
-    !carols && !serviceKind &&
+    !carols && !serviceKind && !scopedDiscovery &&
     !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
+  let blocked = null;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
   if (follow)
@@ -629,7 +646,8 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
-    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
+    const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:scopedDiscovery || cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
+    blocked = !Array.isArray(catalogueResult) ? catalogueResult?.blocked : null;
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (carols || serviceKind || venue?.id==="cathedral") {
       const organizer=await targeted;
@@ -676,6 +694,7 @@ async function events(
         scopedLive.length ? readCityVenues(lookupWindow,{sourceIds:scopedLive}) :
           cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) :
           theatreToday ? readCityVenues(lookupWindow,{sourceIds:["theatre"]}) :
+          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums"],districtFamily:true}) :
           museumGap ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
       ]);
       const reviewed = [
@@ -720,7 +739,8 @@ async function events(
             ? readCityVenues(lookupWindow,{sourceIds:[venue.id]})
             : cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true")
               ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
-          districtFamilyWeekend ? readCityVenues(lookupWindow,{sourceIds:["museums","theatre","nostell"],districtFamily:true}).catch(()=>null) :
+          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums"],districtFamily:true}).catch(()=>null) :
+            districtFamilyWeekend ? readCityVenues(lookupWindow,{sourceIds:["museums","theatre","nostell"],districtFamily:true}).catch(()=>null) :
             s.family && !cityEnabled && !s.area && !venue ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
         ],
       );
@@ -749,6 +769,30 @@ async function events(
     raw=raw.filter(r=>seasonalServiceTitles[serviceKind].test(r.title || "") && r.startDate && r.sourceUrl)
       .map(r=>({...r,categories:[...new Set([...(r.categories||[]),serviceKind])]}));
   }
+  const reviewed = scopedDiscovery ? reviewedActivityCards(lookupWindow.today) : [];
+  const eligibleReviewed: typeof reviewed = (blocked ? respectCatalogueReview(reviewed,blocked) : reviewed).filter((r: (typeof reviewed)[number])=>!raw.some(c=>normal(c.title)===normal(r.title) && (c.availability==="sold-out" || ["cancelled","postponed"].includes(c.status))));
+  if (activity || marketRequested || generalMarkets) {
+    const matchesTopic = (record: any) => marketRequested ? christmasMarketMatch(record) : generalMarkets ? generalMarketMatch(record) : activityMatch(record, activity);
+    // Keep review exclusions and sold-out source records from being overwritten.
+    const reviewedInWindow = eligibleReviewed.filter(r=>matchesTopic(r));
+    // The dated, organiser-checked supplements beat less specific copies.
+    const sameListing = (a: any, b: any) => normal(a.title)===normal(b.title) ||
+      ((marketRequested || generalMarkets) && christmasMarketMatch(a) && /tileyard/i.test(a.venue || "") && /tileyard/i.test(b.venue || ""));
+    raw = [...raw.filter(r=>matchesTopic(r)&&!reviewedInWindow.some(c=>sameListing(r,c))), ...reviewedInWindow];
+    if (s.area) raw = raw.filter(r=>r.area===s.area || (s.area==="Wakefield city centre" ? eventInWakefieldCity(r) :
+      normal([r.title,r.venue,r.address].join(" ")).includes(normal(s.area))));
+  }
+  if (setting) raw=raw.filter(r=>{
+    const text = [r.title,r.description].filter(Boolean).join(" ");
+    const indoors = /\bindoor(?:s)?\b|\binside the (?:museum|library|gallery|theatre)\b/i.test(text);
+    const outdoors = /\b(?:outdoors?|open[- ]air|outside|walking trail)\b/i.test(text);
+    let museumCraft = false;
+    try {
+      museumCraft = new URL(r.sourceUrl || r.url).hostname === "museumsandcastles.wakefield.gov.uk" &&
+        /^family fun at (?:castleford|pontefract|wakefield) museum$/i.test(r.title || "");
+    } catch {}
+    return setting==="indoor" ? !outdoors && (indoors || museumCraft) : outdoors && !indoors;
+  });
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
   const inCity = (r: any) => eventInWakefieldCity(r) || Boolean(serviceKind && r.sourceId === "st-john-midnight");
   if (s.area === "Wakefield city centre") raw = raw.filter(inCity);
@@ -788,11 +832,11 @@ async function events(
   if (s.area && s.area !== "Wakefield city centre") {
     const town = s.area.toLowerCase();
     const there = selected.filter((r) =>
-      [r.title, r.venue, r.address].join(" ").toLowerCase().includes(town),
+      [r.title, r.venue, r.address, r.fields.area].join(" ").toLowerCase().includes(town),
     );
     const nearby = nearPontefractChristingle ? selected.filter(r => /knottingley/i.test(r.venue || "")) : [];
-    if (there.length || carols || serviceKind) selected = [...there,...nearby.filter(r=>!there.includes(r))];
-    else if (selected.length) otherArea = s.area;
+    if (there.length || carols || serviceKind || scopedDiscovery) selected = [...there,...nearby.filter(r=>!there.includes(r))];
+    else if (selected.length && !scopedDiscovery) otherArea = s.area;
   }
   if (!venue && /\bat\b/i.test(s.question)) {
     const asked = normal(s.question);
@@ -865,7 +909,7 @@ async function events(
     (!s.family || (Boolean(r.familyVerified) && s.ages.every(age =>
       (r.fields.minAge == null || age >= r.fields.minAge) &&
       (r.fields.maxAge == null || age <= r.fields.maxAge)))) &&
-    s.includeCategories.every((c) => r.categories.includes(c)) &&
+    s.includeCategories.every((c) => c==="market" ? generalMarketMatch(r) : r.categories.includes(c)) &&
     !s.excludeCategories.some((c) => r.categories.includes(c));
   selected = selected.filter(matches);
   // An empty day still deserves a way forward: name the next day in the same
@@ -935,6 +979,14 @@ async function events(
           endDate: (r.endDate || r.startDate)!,
         }))
     : [];
+  // Offer a confirmed later session separately, never as a match for the
+  // requested day. Keep the same activity, place, cost and audience filters.
+  const laterActivity = activity && !selected.length ? eligibleReviewed
+    .filter(r=>activityMatch(r,activity) && (!venue || atEventVenue(r,venue)) &&
+      (!s.area || r.area===s.area || (s.area==="Wakefield city centre" && inCity(r))))
+    .flatMap(r=>r.sessionTimes.map(session=>({ record:canonicalise({...r,dates:[session.date],start:session.start,end:session.end}),session })))
+    .filter(({record,session})=>session.date>(chosen || lookupWindow.end) && matches(record))
+    .sort((a,b)=>a.session.date.localeCompare(b.session.date))[0] : null;
   const updated = records.map((r) => selected.find((c) => c.id === r.id) || r);
   return {
     ...base(
@@ -944,6 +996,9 @@ async function events(
       {
         allRecords: updated,
         nextMatch,
+        activity,
+        setting,
+        laterActivity,
         liveMusicToo,
         alsoRunning,
         cityCoveragePartial,
@@ -1417,6 +1472,14 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const outing = await outingFood(working, messages);
   if (outing) return outing;
+  const cuisine = s.constraints.cuisine;
+  if (cuisine === "greek" && s.area === "Pontefract" && s.operation!=="more" && s.constraints.diningStyle !== "restaurant" &&
+      !s.placeTime && !s.weekday && !s.timeWindow && !s.restrictions.length) {
+    return guidance({
+      reply:"In Pontefract, Gillygate Fisheries lists chicken gyros on its own takeaway menu. It’s a takeaway option, not a verified sit-down Greek restaurant. Check the venue’s menu before you go or order.",
+      sources:[{title:"Gillygate Fisheries’ own menu",url:"https://gillygatefisheries.co.uk/delivery"}],
+    },"reviewed-pontefract-gyros")!;
+  }
   const strict = strictPlaceEvidence(s.question);
   if (!strict && s.lastIntent === "food.open_at")
     return (
@@ -1451,7 +1514,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, restaurantOnly, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
+    { area: s.area, needs, restaurantOnly, cuisine, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1545,7 +1608,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     );
   if (s.operation === "hours" && s.viewIds.length)
     records = records.filter((r: any) => s.viewIds.includes(r.id));
-  if (restaurantOnly && !records.length && !requested && !s.weekday && !s.timeWindow && !s.restrictions.length &&
+  if (restaurantOnly && !cuisine && !records.length && !requested && !s.weekday && !s.timeWindow && !s.restrictions.length &&
       !coffeeStreets.length && !scopedCentres.length && (!s.area || s.area === "Wakefield city centre")) {
     const reviewed = new Set(["AW-R011","AW-R004","AW-R008","AW-R010"]);
     const shown = new Set(s.operation === "more" ? s.constraints.coffeeDiscovery?.shownIds || [] : []);
@@ -1567,7 +1630,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       records.filter((r: CanonicalRecord) => foodCentreForBranch(r.title,r.address || "") === centre).slice(0, perCentre));
   } else records = records.slice(0, 5);
   if (
-    !strict && !records.length && !coffeeStreets.length && !scopedCentres.length && !coffeeLocation &&
+    !cuisine && !strict && !records.length && !coffeeStreets.length && !scopedCentres.length && !coffeeLocation &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {
@@ -1585,6 +1648,10 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     const g = publishedFood(s, messages, result);
     if (g) return g;
   }
+  if (cuisine && !records.length) return guidance({
+    reply:`I couldn’t verify a ${cuisine[0].toUpperCase()+cuisine.slice(1)} food option ${s.area?"in "+s.area:"in the Wakefield district"} from the listings I checked. That doesn’t mean there isn’t one. I can check another town if you’d like.`,
+    sources:[],
+  },"scoped-cuisine-no-match")!;
   return base(records, "place-list", "coffee-discovery-v1", {
     strict,
     coffeeStreets,
@@ -1746,6 +1813,7 @@ export async function queryAndFilterCanonicalRecords(
     });
   if (
     !strictPlaceEvidence(state.question) &&
+    !state.constraints.cuisine &&
     !["events"].includes(state.topic) &&
     !state.constraints.outing?.eventId &&
     !state.constraints.outing?.anchor
@@ -1753,7 +1821,7 @@ export async function queryAndFilterCanonicalRecords(
     const k = registeredKnowledge(state, messages);
     if (k) return k;
   }
-  if (state.topic === "food") {
+  if (state.topic === "food" && !state.constraints.cuisine) {
     const checked = reviewedCityDrink(state);
     if (checked) return checked;
   }

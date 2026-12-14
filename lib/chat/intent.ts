@@ -1,3 +1,4 @@
+import { activityTopic } from "../events/activity-search.js";
 import { christmasWindow, seasonalServiceKind } from "../events/seasonal-services.js";
 import { localActivitiesDelta } from "./localActivities.ts";
 import { districtGuideDelta } from "./districtGuide.ts";
@@ -68,8 +69,10 @@ export async function extractIntentAndDelta(
         q,
       ),
   };
+  const shortGyros = /^(?:(?:any|some)\s+)?gyros[?!. ]*$/i.test(q);
+  const heldDiningArea = previous.topic === "food" && previous.area && previous.area !== "Wakefield city centre";
   const dishInWakefield = /^(?:(?:where (?:can|could) (?:i|we) (?:get|eat|find)|(?:find|recommend) (?:me )?|any)\s+)?(?:some )?gyros(?: (?:in|near) (?:the )?wakefield(?: city centre| district)?)?[?!. ]*$/i.test(q);
-  if (dishInWakefield) return {
+  if (dishInWakefield && !(shortGyros && heldDiningArea)) return {
     ...delta, topic:"food", newTopic:true, operation:"detail",
     area:"Wakefield city centre", selectedId:"AW-R011", selectedName:"Gyros Bros",
   };
@@ -120,6 +123,26 @@ export async function extractIntentAndDelta(
   if (acknowledgement) {
     delta.operation = "ack";
     return delta;
+  }
+  // A setting refinement is not a new outing. Keep the signed date, ages
+  // and budget, and have retrieval check the full eligible listings again.
+  const indoorRefinement = previous.topic === "events" &&
+    /^(?:(?:and|so|what about|how about|anything|something)\s+)?(?:indoors?|outdoors?|under cover)(?:\s+(?:in|near)\s+([a-z ]+))?[?!. ]*$/i.exec(q);
+  if (indoorRefinement) {
+    const town = indoorRefinement[1]?.trim();
+    const area = town && /^(?:castleford|pontefract|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby|wakefield city centre)$/i.test(town)
+      ? town[0].toUpperCase() + town.slice(1).toLowerCase() : undefined;
+    if (!town || area) return {...delta,topic:"events",operation:"discover",reference:true,clearSelection:true,
+      ...(area ? {area} : {}),
+      requirements:{...delta.requirements,eventSetting:/^.*\boutdoors?\b/i.test(q) ? "outdoor" : "indoor", ...(area ? {venueScope:null} : {})}};
+  }
+  const cuisine = /^(?:(?:and|any|what about|how about|some|find me|where (?:can|could) (?:i|we) (?:get|find|eat))\s+)?(greek|italian|indian|chinese|thai|turkish|mexican|japanese|korean|vietnamese|bangladeshi)(?:\s+(?:food|restaurants?|takeaways?|places?))?(?:\s+(?:in|near)\s+(wakefield(?: city centre| district)?|castleford|pontefract|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby))?[?!. ]*$/i.exec(q);
+  if (cuisine || shortGyros && heldDiningArea) {
+    const town = cuisine?.[2]?.toLowerCase();
+    return {...delta,topic:"food",operation:"discover",newTopic:previous.topic!=="food",reference:previous.topic==="food",
+      ...(town ? {area:/^wakefield(?: district)?$/.test(town) ? null : town[0].toUpperCase()+town.slice(1)} : {}),
+      needs:["food"],clearSelection:true,
+      requirements:{...delta.requirements,restaurantSearch:true,cuisine:cuisine ? cuisine[1].toLowerCase() : "greek",diningStyle:/\btakeaways?\b/i.test(q)||shortGyros?"takeaway":/\brestaurants?\b/i.test(q)?"restaurant":undefined}};
   }
   const localActivities = localActivitiesDelta(q,previous);
   if (localActivities) return localActivities;
@@ -211,13 +234,15 @@ export async function extractIntentAndDelta(
   const carols = /\b(?:christmas carols?|carols by candlelight|carols? (?:services?|concerts?|singing|sung)|lessons and carols|(?:hear|sing|singing|any|find) (?:some |the )?carols|carols? (?:at|in|near|on|this|next))\b/i.test(q) || /^carols[?!. ]*$/i.test(q.trim());
   const serviceKind = seasonalServiceKind(q);
   const christmasMarkets = /\b(?:christmas|festive)\s+markets?\b/i.test(q);
+  const generalMarkets = !christmasMarkets && /^(?:(?:are there|show me) )?(?:(?:any|what|which|local) )?markets?\b/i.test(q);
+  const workshop = !/\b(?:how to|instructions|tutorial|at home|what (?:winter|summer|spring|autumn) festivals? feature)\b/i.test(q) ? activityTopic(q) : null;
   const datedLeisure = datedLeisureRequest(q);
   const familyDiscovery = isLeisureDiscovery(q) &&
     /\b(?:famil(?:y|ies)|kids?|children)\b/i.test(q);
   const asksForPlaces = /\b(?:somewhere|(?:a |any )?places?)\s+to\s+take\b|\bwhere\s+(?:can|should|could)\s+(?:i|we)\s+take\b/i.test(q);
   const isEvent =
     datedLeisure || familyDiscovery ||
-    christmasMarkets || carols || serviceKind ||
+    christmasMarkets || generalMarkets || carols || serviceKind || workshop ||
     /\b(?:what(?:'|’)s on|what is on|events?|happening|festivals?|weekend|exhibition|parade|light up)\b/i.test(q) ||
     music;
   const isGuide =
@@ -414,7 +439,9 @@ export async function extractIntentAndDelta(
   if (
     !range &&
     weekday &&
-    (!previous.dateRange || previous.dateRange.kind === "day")
+    (!previous.dateRange || previous.dateRange.kind === "day" ||
+      ((workshop || previous.constraints.eventActivity || previous.includeCategories.some(c=>c==="market" || c==="christmas-market")) &&
+        (weekdayInWindow(weekday,previous.dateRange) || "") < cal.today))
   ) {
     const base = new Date(cal.today + "T12:00:00Z");
     const target = [
@@ -498,7 +525,7 @@ export async function extractIntentAndDelta(
   const restaurantQuery = needs.length === 1 && needs[0] === "food" &&
     /\b(?:places? to eat|restaurants?)\b/i.test(q) && !delta.selectedId;
   if (needs.length || delta.selectedId) {
-    delta.requirements = {...delta.requirements, restaurantSearch: restaurantQuery};
+    delta.requirements = {...delta.requirements, restaurantSearch: restaurantQuery, cuisine:null, diningStyle:null};
     if (restaurantQuery) {
       delta.clearSelection = true;
       delta.needs = ["food"];
@@ -655,6 +682,26 @@ export async function extractIntentAndDelta(
     delta.topic === "events"
   )
     delta.operation = "discover";
+  // An activity refinement searches the full catalogue, not the old shortlist.
+  // A date-only follow-up keeps the activity and all other requirements.
+  if (generalMarkets && !namedEvent && !asksParking) {
+    delta.includeCategories = ["market"];
+    delta.anyCategory = true;
+    delta.operation = "discover";
+    delta.clearSelection = true;
+    if (!delta.dateRange && !previous.dateRange && !weekday)
+      delta.dateRange = eventWeekWindow("next seven days");
+  }
+  if (workshop && !namedEvent && !asksParking) {
+    delta.topic = "events";
+    delta.operation = "discover";
+    delta.clearSelection = true;
+    delta.anyCategory = true;
+    delta.requirements = {...delta.requirements, eventActivity: workshop};
+    // Leave an undated fresh question on the existing live topic-search path.
+  } else if (topic === "events" && (delta.resetFilters || (broad && !delta.reference && !namedEvent && delta.freeOnly===undefined && delta.paidOnly===undefined) || christmasMarkets || generalMarkets || carols || serviceKind)) {
+    delta.requirements = {...delta.requirements, eventActivity: null};
+  }
   // Structured interpretation belongs to this stage. A planner may supply
   // intent fields, never record facts, prose or URLs.
   const station =
@@ -909,6 +956,13 @@ export async function extractIntentAndDelta(
       delta.operation = "discover";
       if (!delta.dateRange && delta.weekday) delta.weekday = undefined;
     }
+  }
+  if (delta.topic==="events" && !asksParking && /\b(?:indoors?|under cover|rainy day|outdoors?)\b/i.test(q)) {
+    delta.requirements = {...delta.requirements,eventSetting:/\boutdoors?\b/i.test(q)?"outdoor":"indoor"};
+    if (!namedEvent) {delta.operation="discover";delta.clearSelection=true;}
+  }
+  if (delta.topic==="events" && (delta.resetFilters || (broad && !delta.reference && !/\b(?:indoors?|under cover|rainy day|outdoors?)\b/i.test(q)))) {
+    delta.requirements = {...delta.requirements,eventSetting:null};
   }
   return delta;
 }

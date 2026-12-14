@@ -19,7 +19,9 @@ export function atEventVenue(record:any, venue:NonNullable<ReturnType<typeof eve
   try {return new URL(record.sourceUrl || record.url).hostname.replace(/^www\./,"")===venue.host;} catch {return false;}
 }
 export function applyVenueScope(q:string, delta:TurnDelta, previous:ConversationState):TurnDelta {
-  const venue=venues.find(v=>v.alias.test(q));
+  const venue=venues.find(v=>v.alias.test(q)) ||
+    (/\b(?:what(?:[’']?s| is) on|events?|shows?)\s+at\s+the theatre(?=\s+(?:today|tomorrow|this|next)\b|[?!.\s]*$)/i.test(q)
+      ? eventVenue("theatre") : undefined);
   const explicitEvents=Boolean(seasonalServiceKind(q)) || /\b(?:what(?:[’']?s| is) on|events?|exhibitions?|shows?|carols?|happening|programme|calendar)\b/i.test(q);
   const softName=venue && q.replace(venue.alias,"").replace(/\b(?:at|in|near|what about|how about|and)\b|[!?,.]/gi,"").trim().length===0;
   const scoped=venue && (explicitEvents || softName && previous.topic==="events") && !/\b(?:near|parking|drive|from|between|route|how .{0,15} get|coffee|café|food)\b/i.test(q);

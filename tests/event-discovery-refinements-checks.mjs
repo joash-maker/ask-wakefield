@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+const RealDate=Date;
+const now='2026-12-11T14:45:00Z';
+globalThis.Date=class extends RealDate {
+ constructor(...args){ super(...(args.length?args:[now])); }
+ static now(){ return +new RealDate(now); }
+};
+process.env.VERCEL_ENV='preview';
+process.env.STATE_SIGNING_SECRET='event-discovery-refinements-local-test';
+globalThis.fetch=async input=>new Response('',{status:String(input).endsWith('/robots.txt')?200:404});
+const {default:api}=await import('../api/chat.js');
+let turn=0;
+async function ask(q,prev){
+ const messages=[...(prev?.messages||[]),{role:'user',content:q}];
+ const res={setHeader(){},status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+ await api({method:'POST',headers:{'x-forwarded-for':'discovery-'+ ++turn},body:{messages,stateToken:prev?.stateToken??null}},res);
+ assert.equal(res.code,200);
+ assert.ok(res.body.stateToken);
+ return {...res.body,messages:[...messages,{role:'assistant',content:res.body.reply}]};
+}
+const market=await ask('Christmas markets this weekend?');
+for (const title of ['Wakefield Christmas Market','Tileyard North Christmas Market','Ossett Christmas Festival','Christmas Markets at Blacker Hall Farm']) assert.ok(market.reply.includes(title),market.reply);
+const ossett=await ask('Anything free in Ossett?',market);
+const satOssett=await ask('What about Saturday?',ossett);
+assert.match(satOssett.reply,/Ossett Christmas Festival/);
+assert.doesNotMatch(satOssett.reply,/Blacker Hall|Tileyard North/);
+assert.equal(satOssett.state.freeOnly,true);
+assert.equal(satOssett.state.area,'Ossett');
+const sunOssett=await ask('What about Sunday?',ossett);
+assert.doesNotMatch(sunOssett.reply,/Ossett Christmas Festival|Tileyard North/);
+const week=await ask("What's on this week in Wakefield?");
+const lantern=await ask('Lantern making',week);
+assert.match(lantern.reply,/couldn’t verify any lantern making sessions/);
+assert.match(lantern.reply,/Next confirmed date I found:[\s\S]*Hepworth Wakefield[\s\S]*20 December 2026, 10:00–15:45/);
+assert.equal(lantern.state.constraints.eventActivity,'lantern making');
+const saturday=await ask('What about Saturday?',lantern);
+assert.match(saturday.reply,/lantern making sessions[\s\S]*Saturday 12 December 2026/);
+assert.match(saturday.reply,/Next confirmed date I found/);
+assert.doesNotMatch(saturday.reply,/Wakefield Christmas Market|Pooch Passport Challenge/);
+assert.equal(saturday.state.constraints.eventActivity,'lantern making');
+const later=await ask('Sunday 20 December 2026',saturday);
+assert.match(later.reply,/Festive Lantern Making[\s\S]*10:00–15:45/);
+const inOssett=await ask('Lantern making in Ossett this Saturday');
+assert.doesNotMatch(inOssett.reply,/Hepworth/);
+const free=await ask('Free only',saturday);
+assert.doesNotMatch(free.reply,/Hepworth/);
+const switched=await ask("What's on this week?",saturday);
+assert.equal(switched.state.constraints.eventActivity,null);
+const {reviewedActivityCards,christmasMarketMatch}=await import('../lib/events/activity-search.js');
+assert.equal(reviewedActivityCards('2027-12-11').length,0);
+assert.equal(christmasMarketMatch({title:'Tileyard North Courtyard Christmas Markets'}),true);
+assert.equal(christmasMarketMatch({title:'Pre-loved Book Fair'}),false);
+const allMarkets=await ask('Any markets this weekend?');
+const castleford=await ask('Anything in Castleford?',allMarkets);
+const sunday=await ask('What about Sunday?',castleford);
+assert.equal(sunday.state.area,'Castleford');
+assert.match(sunday.reply,/Castleford Artisan Street Fayre/);
+assert.match(sunday.reply,/13 December 2026/);
+assert.doesNotMatch(sunday.reply,/Visit Leeds|Tileyard North|Wakefield Christmas Market|09:30/);
+assert.doesNotMatch(market.reply,/Castleford Artisan Street Fayre/);
+assert.match(market.reply,/Tileyard North[^\n]*\n[^\n]*Starts 12:00/);
+const anythingFree=await ask('Anything free?',saturday);
+assert.equal(anythingFree.state.constraints.eventActivity,'lantern making');
+assert.doesNotMatch(anythingFree.reply,/Hepworth/);

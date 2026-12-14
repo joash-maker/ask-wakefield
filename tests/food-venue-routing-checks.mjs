@@ -30,6 +30,7 @@ globalThis.fetch=async (input,opts={})=>{
    const option=(id,name,openNow,position=loc)=>({...row(id,name,'5 Wood Street, Wakefield WF1 2ED'),primaryType:'restaurant',location:position,currentOpeningHours:openNow===undefined?{}:{openNow}});
    return Response.json({places:[
     ...(provideOpen?[option('810','Open Fixture',true)]:[]),
+    ...(provideOpen?[{...option('815','Wrong Street Fixture',true),formattedAddress:'5 Westgate, Wakefield WF1 1AA'}]:[]),
     option('820','Closed Fixture',false),option('830','Unknown Fixture',undefined),
     option('840','Leeds Fixture',true,{latitude:53.8,longitude:-1.55})
    ]});
@@ -91,6 +92,12 @@ try{
  assert.doesNotMatch(open.reply,/Closed Fixture|Unknown Fixture|Leeds Fixture/);
  const openFollow=await ask('Anything open now?',await ask('Places to eat in Wakefield city centre'));
  assert.match(openFollow.reply,/Open Fixture/);
+ const street=await ask('Any restaurants open now on Wood Street?');
+ assert.match(street.reply,/on Wood Street[\s\S]*Open Fixture/);
+ assert.doesNotMatch(street.reply,/Wrong Street Fixture/);
+ const leeds=await ask('Any restaurants open now in Leeds?');
+ assert.match(leeds.reply,/outside that area/);
+ assert.doesNotMatch(leeds.reply,/Fixture/);
  const openAsk=await ask('Is anything open now?');
  assert.match(openAsk.reply,/somewhere to eat, a café, or something else/);
  provideOpen=false;

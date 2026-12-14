@@ -14,3 +14,12 @@ The targeted open-now search uses the existing Google Places integration. Requir
 an operating business with a matching local location, category and affirmative
 current open status. Unknown or closed results are not shown. Hours are not
 live kitchen service, capacity or booking availability. No provider or key was added.
+
+For an explicit open-now restaurant query, request dine-in evidence from the
+existing Places search; for takeaway, require affirmative pickup/takeout evidence.
+A known exact Qubana branch may use its [own contact page](https://www.qubana.co.uk/contact)
+for sit-down evidence, never to override a negative or invent live kitchen service.
+Hold back different unverified trading names sharing a full address in the same
+shortlist; for example, [Woody’s](https://woodyswakefield.com/woodys/contact) and
+[Munchiz](https://munchizwakefield.com/) both advertise 16 Wood Street. The evidence
+does not identify which business is current or establish two walk-in entrances.

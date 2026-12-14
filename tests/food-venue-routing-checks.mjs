@@ -20,6 +20,7 @@ const places=[
 ];
 const {default:handler}=await import("../api/chat.js");
 let i=0,aiCalls=0,nowSearches=0,provideOpen=true;
+const diningMasks=new Set();
 globalThis.fetch=async (input,opts={})=>{
  const u=String(input);
  if(u.includes('anthropic')||u.includes('api.openai.com')){aiCalls++;return new Response('',{status:503});}
@@ -27,10 +28,20 @@ globalThis.fetch=async (input,opts={})=>{
   const q=JSON.parse(opts.body);
   if(q.openNow){
    nowSearches++;
-   const option=(id,name,openNow,position=loc)=>({...row(id,name,'5 Wood Street, Wakefield WF1 2ED'),primaryType:'restaurant',location:position,currentOpeningHours:openNow===undefined?{}:{openNow}});
+   const mask=opts.headers['X-Goog-FieldMask'] || opts.headers['x-goog-fieldmask'] || '';
+   diningMasks.add(mask);
+   const option=(id,name,openNow,position=loc)=>({...row(id,name,'5 Wood Street, Wakefield WF1 2ED'),primaryType:'restaurant',dineIn:true,location:position,currentOpeningHours:openNow===undefined?{}:{openNow}});
    return Response.json({places:[
     ...(provideOpen?[option('810','Open Fixture',true)]:[]),
     ...(provideOpen?[{...option('815','Wrong Street Fixture',true),formattedAddress:'5 Westgate, Wakefield WF1 1AA'}]:[]),
+    ...(provideOpen?[
+      {...option('851','Pickup Fixture',true),formattedAddress:'10 Wood St, Wakefield WF1 2ED',dineIn:false,takeout:true,primaryType:q.includedType==='meal_takeaway'?'meal_takeaway':'restaurant'},
+      {...option('852','No Dining Evidence',true),formattedAddress:'12 Wood St, Wakefield WF1 2ED',dineIn:undefined,takeout:undefined},
+      {...option('853','Duplicate One',true),formattedAddress:'18 Wood St, Wakefield WF1 2ED',dineIn:true,takeout:true},
+      {...option('854','Duplicate Two',true),formattedAddress:'18 Wood Street, Wakefield WF1 2ED',dineIn:true,takeout:true},
+      {...option('856','Munchiz Wakefield',true),formattedAddress:'16 Wood St, Wakefield WF1 2ED',dineIn:true,takeout:true},
+      {...option('855','Qubana',true),formattedAddress:'1-3 Wood St, Wakefield WF1 2EL',dineIn:undefined}
+    ]:[]),
     option('820','Closed Fixture',false),option('830','Unknown Fixture',undefined),
     option('840','Leeds Fixture',true,{latitude:53.8,longitude:-1.55})
    ]});
@@ -94,7 +105,16 @@ try{
  assert.match(openFollow.reply,/Open Fixture/);
  const street=await ask('Any restaurants open now on Wood Street?');
  assert.match(street.reply,/on Wood Street[\s\S]*Open Fixture/);
- assert.doesNotMatch(street.reply,/Wrong Street Fixture/);
+ assert.doesNotMatch(street.reply,/Wrong Street Fixture|Pickup Fixture|No Dining Evidence|Duplicate One|Duplicate Two|Munchiz Wakefield/);
+ assert.match(street.reply,/Sit-down restaurants[\s\S]*Qubana[\s\S]*https:\/\/www.qubana.co.uk\/contact/);
+ const filteredAgain=await ask('Anything else open now?',street);
+ assert.match(filteredAgain.reply,/Sit-down restaurants/);
+ assert.doesNotMatch(filteredAgain.reply,/Pickup Fixture|Duplicate/);
+ const takeaway=await ask('Any takeaways open now on Wood Street?');
+ assert.match(takeaway.reply,/Takeaway options[\s\S]*Pickup Fixture/);
+ assert.doesNotMatch(takeaway.reply,/Open Fixture|Duplicate One|Duplicate Two|No Dining Evidence|Munchiz Wakefield/);
+ assert.ok([...diningMasks].some(mask=>mask.includes('places.dineIn')));
+ assert.ok([...diningMasks].some(mask=>mask.includes('places.takeout')));
  const leeds=await ask('Any restaurants open now in Leeds?');
  assert.match(leeds.reply,/outside that area/);
  assert.doesNotMatch(leeds.reply,/Fixture/);
@@ -105,7 +125,7 @@ try{
  assert.match(openAsk.reply,/somewhere to eat, a café, or something else/);
  provideOpen=false;
  const noOpen=await ask('Any restaurants open now in Wakefield city centre?');
- assert.match(noOpen.reply,/couldn’t verify any places to eat listed as open now/);
+ assert.match(noOpen.reply,/couldn’t verify any sit-down restaurants listed as open now/);
  assert.doesNotMatch(noOpen.reply,/Gyros Bros|KRA:FT|Closed Fixture|Unknown Fixture/);
  assert.ok(nowSearches >= 3);
  assert.equal(aiCalls,0);

@@ -189,7 +189,7 @@ export async function extractIntentAndDelta(
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
   const genericOpen = /^(?:and |so |what about )?(?:(?:is (?:there )?)?(?:anything|anywhere)(?: else)? (?:still )?open|what(?:['’]s| is) open)(?: (?:right )?now)?(?: (?:in|near) [a-z ]{2,32})?[?!. ]*$/i.test(q);
-  const mealOpen = /\b(?:food|caf[eé]s?|coffee|restaurants?|takeaways?|places? to eat|somewhere to eat)\b/i.test(q) &&
+  const mealOpen = /\b(?:food|caf[eé]s?|coffee|restaurants?|takeaways?|sit[- ]down|dine[- ]in|places? to eat|somewhere to eat)\b/i.test(q) &&
     !/\b(?:events?|market|festival|pharmacy|chemist|family|kids?|gluten|allerg\w*|vegan|wheelchair|accessible|halal|parking|station|after|before)\b/i.test(q);
   if ((clockRequirement?.mode === "now" || genericOpen) && !/\b(?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|after|before|later|next|weekend|at \d|market|festival|pharmacy|chemist|library|supermarket|swimming|car park)\b/i.test(q) && !exactVenue && (genericOpen || mealOpen && !/^(?:is|does) (?!there\b|any\b|anywhere\b|anything\b)/i.test(q))) {
     const town = q.match(/\b(pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby)\b/i)?.[1];
@@ -204,9 +204,12 @@ export async function extractIntentAndDelta(
       : /\b(?:restaurant|deli|takeaway|diner|pizzeria)\b/i.test(priorPlace?.type || "") ? "food" : null;
     const needs = mealOpen ? [/\b(?:caf[eé]s?|coffee)\b/i.test(q) ? "coffee" : "food"]
       : inherited.length ? inherited : lastCategory ? [lastCategory] : [];
+    const nowDining = /\b(?:takeaways?|pickup|collection)\b/i.test(q) ? "takeaway" :
+      /\b(?:restaurants?|sit[- ]down|dine[- ]in)\b/i.test(q) ? "sit-down" :
+      !mealOpen ? previous.constraints.nowDining ?? null : null;
     if (needs.length && needs.every(n=>n==="coffee" || n==="food")) return {...delta,topic:"food",operation:"filter",
       newTopic:previous.topic!=="food",clearSelection:true,area,weekday:null,dateRange:null,placeTime:{mode:"now"},needs,
-      requirements:{...delta.requirements,checkedOpenSearch:true,restaurantSearch:needs[0]==="food",
+      requirements:{...delta.requirements,checkedOpenSearch:true,restaurantSearch:needs[0]==="food",nowDining,
         cuisine:mealOpen ? null : previous.constraints.cuisine ?? null,eventFocus:null,outing:null,
         coffeeStreets:local?.streets ?? (preserveScope ? previous.constraints.coffeeStreets : []),
         coffeeCentres:local?.centres ?? (preserveScope ? previous.constraints.coffeeCentres : []),

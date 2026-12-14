@@ -660,6 +660,7 @@ export function renderResponse(payload: VerifiedPayload) {
       streets.length ? streets.join(" and ") : state.area || "the Wakefield district";
     const relation = streets.length ? "on" : / station$/i.test(scope) ? "near" : "in";
     const time = ctx.placeTime;
+    const diningLabel = ctx.nowDining === "sit-down" ? "sit-down restaurants" : ctx.nowDining === "takeaway" ? "takeaway options" : "";
     const timeDay = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][time?.day];
     const requestedClock = Number.isInteger(time?.hour) && timeDay
       ? `${clockLabel(time.hour * 60 + (time.minute || 0))} on ${timeDay}`
@@ -694,9 +695,9 @@ export function renderResponse(payload: VerifiedPayload) {
         ? [...districtGroups].map(([label, picks]) => `**${label}**\n${picks.map(renderCafe).join("\n\n")}`).join("\n\n")
         : records.map(renderCafe).join("\n\n");
     reply = records.length
-      ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
+      ? `${diningLabel ? diningLabel[0].toUpperCase()+diningLabel.slice(1) : state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
       : time?.mode === "now"
-        ? `I couldn’t verify any ${state.needs.includes("food") ? "places to eat" : "coffee shops"} listed as open now ${relation} ${scope}.`
+        ? `I couldn’t verify any ${diningLabel || (state.needs.includes("food") ? "places to eat" : "coffee shops")} listed as open now ${relation} ${scope}.`
       : ctx.strict
         ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
         : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
@@ -716,7 +717,9 @@ export function renderResponse(payload: VerifiedPayload) {
           : ".");
     if ((ctx.streetFallback || ctx.centreFallback) && records.length)
       reply += "\n\nThese listings don’t confirm opening hours.";
-    question = !records.length && centres.length
+    question = !records.length && ctx.nowDining === "sit-down"
+      ? "Would you like to check takeaway options or a wider area?"
+      : !records.length && centres.length
       ? "Would you like me to check nearby streets?"
       : !records.length && streets.length
       ? "Would you like me to check nearby streets?"

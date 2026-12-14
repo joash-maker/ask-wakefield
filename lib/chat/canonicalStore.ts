@@ -1446,6 +1446,22 @@ function reviewedCityDrink(s: ConversationState): Retrieval | null {
   return base(records, "strict-hot-chocolate", "reviewed-branch-menu-hours",
     { recordsReplace: false, allRecords: [...s.resultCards, ...records], date });
 }
+// Distinct trading names at one full address may be co-located or one may be
+// stale. Keep unit numbers in the comparison and don't guess which is current.
+function openFoodAddress(address: unknown) {
+  const parts = String(address || "").split(",").map(identityText).filter(Boolean);
+  const raw = parts.join(" ").replace(/\b(?:united kingdom|uk)$/, "").trim();
+  if (!/\d/.test(parts[0] || "") || !/\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/.test(raw)) return "";
+  return raw.replace(/\b(?:st|rd|ln|ave|ct|sq)\b/g, x =>
+    ({st:"street", rd:"road", ln:"lane", ave:"avenue", ct:"court", sq:"square"})[x] || x);
+}
+const unresolvedWoodStreetTradingName = (p: any) =>
+  /^16 wood street wakefield wf1\s*2ed$/.test(openFoodAddress(p.address)) &&
+  /^(?:woodys|munchiz)(?: wakefield)?$/.test(identityText(p.name));
+const qubanaContact = "https://www.qubana.co.uk/contact";
+const reviewedQubana = (p: any) => identityText(p.name) === "qubana" &&
+  /^1 3 wood street wakefield wf1\s*2el$/.test(openFoodAddress(p.address));
+
 async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   let working = s;
   if (s.constraints.eventFocus?.id && !selectedOuting(oldState(s)) && !theatreDrinkContext(s)) {
@@ -1499,6 +1515,9 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   const needs = s.needs.length ? s.needs : ["coffee"];
   const requested = s.placeTime;
   const restaurantOnly = s.constraints.restaurantSearch === true && needs.length === 1 && needs[0] === "food";
+  const currentRestaurantSearch = restaurantOnly && requested?.mode === "now" && s.constraints.checkedOpenSearch === true;
+  const nowDining = currentRestaurantSearch &&
+    ["sit-down","takeaway"].includes(s.constraints.nowDining) ? s.constraints.nowDining : null;
   const coffeeStreets = foodStreets(s.constraints.coffeeStreets);
   const scopedCentres = s.area === "Wakefield city centre" ? foodCentres(s.constraints.coffeeCentres) : [];
   const coffeeLocation = s.area && s.area === s.constraints.coffeeLocation ? s.area : null;
@@ -1520,11 +1539,11 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, restaurantOnly, cuisine, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
+    { area: s.area, needs, restaurantOnly, cuisine, nowDining, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
-  let records = (context?.places || [])
+  const checkedPlaces = (context?.places || [])
     .filter(
       (p: any) =>
         p.businessStatus === "OPERATIONAL" &&
@@ -1534,13 +1553,26 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
           Boolean(p.weekdayDescriptions?.length) && Boolean(p.hotChocolateSource)
         )) &&
         (context.constraint ? p.timeMatch === true : p.timeMatch !== false),
-    )
+    );
+  const premises = new Map<string, Set<string>>();
+  if (currentRestaurantSearch) for (const p of checkedPlaces) {
+    const addr = openFoodAddress(p.address);
+    if (!addr) continue;
+    const names = premises.get(addr) || new Set<string>();
+    names.add(identityText(p.name));
+    premises.set(addr,names);
+  }
+  let records = checkedPlaces
+    .filter((p: any) => (!currentRestaurantSearch || ((premises.get(openFoodAddress(p.address))?.size ?? 0) < 2 && !unresolvedWoodStreetTradingName(p))) &&
+      (nowDining === "sit-down" ? p.dineIn === true || p.dineIn == null && reviewedQubana(p) :
+       nowDining === "takeaway" ? p.takeout === true : true))
     .map((p: any) =>
       canonicalise(
         {
           ...p,
           title: p.name,
-          sourceUrl: p.googleMapsUri || p.websiteUri,
+          ...(currentRestaurantSearch && reviewedQubana(p) ? {centreReason:"Sit-down restaurant. Its own site lists restaurant booking hours separately from bar hours."} : {}),
+          sourceUrl: currentRestaurantSearch && reviewedQubana(p) ? qubanaContact : p.googleMapsUri || p.websiteUri,
           openingHours: p.weekdayDescriptions,
           services: [
             ...(p.servesCoffee ? ["coffee"] : []),
@@ -1665,6 +1697,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     centreFallback,
     streetFallback,
     placeTime: requested,
+    nowDining,
     pontefractShortlist: isPontefractShortlist,
     coffeeDiscovery: {
       area: s.area,

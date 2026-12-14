@@ -6,6 +6,8 @@ const html=(entries, h="Wakefield - Calder Park DT", escaped=true)=>{
 };
 const today={open:true,openTime:"06:00:00",closeTime:"22:00:00",date:"2026-12-14T00:00:00.0000000"};
 const when=(dt)=>new Date(dt);
+assert.equal(datedCalderParkHours(html([today]),when("2026-12-14T05:00:00Z"),19*60).closes,1320);
+assert.equal(datedCalderParkHours(html([today]),when("2026-12-14T18:00:00Z"),22*60),null);
 assert.equal(datedCalderParkHours(html([today]),when("2026-12-14T18:13:00Z")).closes,1320);
 for (const [input, whenAt] of [
  [html([today]),"2026-12-14T22:00:00Z"],
@@ -25,7 +27,7 @@ let negative=false, operator=true, lookups=0, i=0;
 const position={latitude:53.68,longitude:-1.50};
 const row=(id,name,formattedAddress,primaryType,fields={})=>({
  id,displayName:{text:name},formattedAddress,primaryType,location:position,
- businessStatus:"OPERATIONAL",servesCoffee:true,currentOpeningHours:{openNow:true},
+ businessStatus:"OPERATIONAL",servesCoffee:true,currentOpeningHours:{openNow:true,periods:[{open:{day:1,hour:9},close:{day:1,hour:21}}],weekdayDescriptions:["Monday: 09:00–21:00"]},
  googleMapsUri:"https://maps.google.com/?cid="+id,...fields,
 });
 const cafe=row("c","City Coffee Shop","12 Northgate, Wakefield WF1 3BH","coffee_shop");
@@ -66,6 +68,13 @@ try {
  assert.match(remote,/Pontefract Coffee Shop/);
  assert.doesNotMatch(remote,/Calder Park/);
  assert.equal(lookups,2);
+ const after=await ask("Any coffee shops open after 7 pm?");
+ assert.match(after,/hours extending past 7pm on Monday[\s\S]*Starbucks Calder Park[\s\S]*06:00–22:00[\s\S]*City Coffee Shop[\s\S]*Pontefract Coffee Shop/);
+ assert.doesNotMatch(after,/listed open now|Smokehouse Fixture/);
+ const afterClose=await ask("Any coffee shops open after 10 pm?");
+ assert.doesNotMatch(afterClose,/Calder Park/);
+ const tomorrow=await ask("Any coffee shops open after 7 pm tomorrow?");
+ assert.doesNotMatch(tomorrow,/Calder Park/);
  negative=true;
  const explicitClosure=await ask("Any coffee shops open right now?");
  assert.doesNotMatch(explicitClosure,/Calder Park/);

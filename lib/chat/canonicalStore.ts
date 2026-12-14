@@ -1524,12 +1524,24 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   const coffeeLocation = s.area && s.area === s.constraints.coffeeLocation ? s.area : null;
   const checkedCoffeeNow = requested?.mode === "now" && s.constraints.checkedOpenSearch === true &&
     needs.length === 1 && needs[0] === "coffee";
+  const lateCoffee = requested?.mode === "after" && Number(requested.hour) >= 17 &&
+    needs.length === 1 && needs[0] === "coffee" && /\b(?:coffee shops?|caf[eé]s?)\b/i.test(s.question) &&
+    !s.selectedId && !s.constraints.eventFocus && !s.constraints.outing?.anchor;
+  const clock = new Date();
+  const today = londonCalendar(clock).today;
+  const weekdayIndex = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(
+    new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",weekday:"short"}).format(clock)
+  );
+  const afterToday = lateCoffee && (!s.dateRange || (s.dateRange.kind === "day" && s.dateRange.start === today)) &&
+    (requested?.day == null || requested.day === weekdayIndex) &&
+    !/\b(?:tomorrow|next|weekend|week)\b/i.test(s.question);
+  const checkedCoffee = checkedCoffeeNow || lateCoffee;
   const localCalder = s.area === "Calder Park and Durkar";
   const hasSubtype = /\b(?:independent|dog|accessible|step[- ]free|wheelchair|kids?|child|outdoor|cheap|quiet|vegan|halal|menu|allerg\w*|gluten|decaf|drive[- ]?(?:through|thru)|not|only)\b/i.test(s.question);
-  const checkCalder = checkedCoffeeNow && (!s.area || localCalder) && !coffeeStreets.length &&
+  const checkCalder = (checkedCoffeeNow || afterToday) && (!s.area || localCalder) && !coffeeStreets.length &&
     !scopedCentres.length && !s.restrictions.length && !hasSubtype &&
-    (localCalder || +new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",hourCycle:"h23"}).format(new Date()) >= 16);
-  const operatorHours = checkCalder ? checkedCalderParkCoffee() : Promise.resolve(null);
+    (afterToday || localCalder || +new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",hourCycle:"h23"}).format(new Date()) >= 16);
+  const operatorHours = checkCalder ? checkedCalderParkCoffee(clock, afterToday ? Number(requested?.hour)*60+Number(requested?.minute||0) : undefined) : Promise.resolve(null);
   const timing =
     requested?.mode === "now"
       ? " open now"
@@ -1548,7 +1560,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       ...s,
       constraints: { ...s.constraints, coffeeDiscovery: { area: s.area } },
     },
-    { area: s.area, needs, restaurantOnly, cuisine, nowDining, checkedCoffeeNow, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
+    { area: s.area, needs, restaurantOnly, cuisine, nowDining, checkedCoffee: afterToday || checkedCoffeeNow, timeConstraint: s.placeTime, coffeeStreets, coffeeLocation, coffeeCentres: scopedCentres },
   );
   if (needs.includes("hot_chocolate"))
     context = await verifyHotChocolate(context);
@@ -1572,7 +1584,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     premises.set(addr,names);
   }
   let records: CanonicalRecord[] = checkedPlaces
-    .filter((p: any) => (!checkedCoffeeNow || coffeeShopCategory(p)) && (!currentRestaurantSearch || ((premises.get(openFoodAddress(p.address))?.size ?? 0) < 2 && !unresolvedWoodStreetTradingName(p))) &&
+    .filter((p: any) => (!checkedCoffee || coffeeShopCategory(p)) && (!currentRestaurantSearch || ((premises.get(openFoodAddress(p.address))?.size ?? 0) < 2 && !unresolvedWoodStreetTradingName(p))) &&
       (nowDining === "sit-down" ? p.dineIn === true || p.dineIn == null && reviewedQubana(p) :
        nowDining === "takeaway" ? p.takeout === true : true))
     .map((p: any) =>
@@ -1651,13 +1663,13 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   }
   const calder = await operatorHours;
   const negativeCalder = [...(context?.closedPlaces || []),...(context?.places || [])].some((p: any) =>
-    isCalderParkCoffee(p) && (p.openNow === false || /^CLOSED/.test(p.businessStatus || "")));
+    isCalderParkCoffee(p) && (checkedCoffeeNow && p.openNow === false || /^CLOSED/.test(p.businessStatus || "")));
   if (calder && !negativeCalder) {
     const branch = canonicalise({...calderParkCoffee,services:["coffee"],centreReason:calder.text,
       sourceTitle:"Starbucks published store hours",publishedCoffeeHours:true},"place");
     records = [branch,...records.filter(r=>!isCalderParkCoffee(r))];
   }
-  if (checkedCoffeeNow && !s.area) {
+  if (checkedCoffee && !s.area) {
     // Lead with the city and its outskirts, then keep district choices.
     const city = (r: any) => /^WF[12]\d[A-Z]{2}$/.test(r.postcode || "");
     const branch = records.find(r=>r.fields.publishedCoffeeHours);
@@ -1724,6 +1736,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     placeTime: requested,
     nowDining,
     checkedCoffeeNow,
+    lateCoffee,
     pontefractShortlist: isPontefractShortlist,
     coffeeDiscovery: {
       area: s.area,

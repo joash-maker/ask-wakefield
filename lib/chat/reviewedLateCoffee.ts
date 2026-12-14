@@ -19,7 +19,7 @@ export function coffeeShopCategory(p: any) {
 
 // The operator includes dated hours in the page; never use an undated
 // weekly schedule, a stale response or another branch to infer "open now".
-export function datedCalderParkHours(html: string, now: Date) {
+export function datedCalderParkHours(html: string, now: Date, afterMinute?: number) {
   if (!/^wakefield calder park dt$/.test(identityText(load(html)("h1").first().text()))) return null;
   const at = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
     timeZone:"Europe/London",year:"numeric",month:"2-digit",day:"2-digit",
@@ -42,15 +42,16 @@ export function datedCalderParkHours(html: string, now: Date) {
     return +s.slice(0,2)*60 + +s.slice(3,5);
   };
   const starts = parse(start), closes = parse(end);
-  if (!open || starts === null || closes === null || minute < starts || minute >= closes) return null;
+  if (!open || starts === null || closes === null || closes <= starts ||
+      (afterMinute === undefined ? minute < starts || minute >= closes : closes <= Math.max(minute,afterMinute))) return null;
   const label = (m: number) => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
   return {closes, text:`Drive-through off Denby Dale Road. Starbucks lists today’s hours as ${label(starts)}–${label(closes)}.`};
 }
 
-export async function checkedCalderParkCoffee(now = new Date()) {
+export async function checkedCalderParkCoffee(now = new Date(), afterMinute?: number) {
   try {
     const r = await fetch(calderParkCoffee.sourceUrl, {redirect:"error",cache:"no-store",signal:AbortSignal.timeout(2300)});
-    if (r.ok) return datedCalderParkHours(await r.text(),now);
+    if (r.ok) return datedCalderParkHours(await r.text(),now,afterMinute);
   } catch {}
   return null;
 }

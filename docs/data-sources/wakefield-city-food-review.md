@@ -31,3 +31,8 @@ is a bounded first-party check for a late-opening drive-through, not proof of li
 service. Use only the exact operator branch and a same-date schedule covering the
 current London time; discard stale, conflicting, unavailable or closed evidence.
 No expansion to unrelated areas or automatic publication of copied schedules.
+
+Explicit evening cutoffs (for example, “open after 7 pm”) use the same
+coffee-shop ranking. The Calder Park check is limited to today's dated schedule
+and requires closing strictly after both the cutoff and the current time. It
+does not supply today's hours for another day or label a later visit “open now”.

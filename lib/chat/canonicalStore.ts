@@ -1819,6 +1819,10 @@ export async function queryAndFilterCanonicalRecords(
     reply:"Are you looking for somewhere to eat, a café, or something else? Tell me which part of Wakefield if you have an area in mind.",
     sources:[],
   },"open-kind-clarification")!;
+  if (delta.requirements?.alreadyDistrictFoodSearch) return guidance({
+    reply:"I’ve already checked across the Wakefield district. If you want somewhere outside it, tell me which town or city you mean.",
+    sources:[],
+  },"food-district-scope")!;
   if (delta.requirements?.checkedOpenSearch) return food(state,messages);
   if (typeof delta.selectedId === "string" && /^AW-R01[2-5]$/.test(delta.selectedId)) {
     const result = await namedPlace(state);

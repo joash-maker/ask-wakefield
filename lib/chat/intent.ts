@@ -15,7 +15,7 @@ import {
 } from "./providers/sourceReaders.js";
 import { identityText, placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
-import { foodLocationReply } from "./foodLocation.ts";
+import { foodCentres, foodLocationReply, foodStreets } from "./foodLocation.ts";
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -138,7 +138,25 @@ export async function extractIntentAndDelta(
       dateRange: eventWeekWindow("next week")!,
     };
   }
-  if (acknowledgement) {
+  // Widen the previous search, rather than interpreting a reply to our offer
+  // as a new business. Keep the filters and refresh the open-now evidence.
+  const wider = /^(?:(?:yes(?: please)?[, ]+)?(?:try|check|search) (?:a |the )?wider area|widen (?:it|the search)|across (?:the )?(?:whole )?district|search the whole district|widen to wakefield city centre)[?!. ]*$/i.test(q);
+  const acceptWider = /^(?:yes(?: please)?|yeah|sure|go ahead|please do)[?!. ]*$/i.test(q);
+  if (previous.topic === "food" && previous.placeTime?.mode === "now" &&
+      previous.lastIntent === "food.discovery" && previous.constraints.checkedOpenSearch === true &&
+      (wider || acceptWider)) {
+    const narrow = foodStreets(previous.constraints.coffeeStreets).length > 0 ||
+      foodCentres(previous.constraints.coffeeCentres).length > 0;
+    const explicitDistrict = /\bdistrict\b/i.test(q);
+    const area = narrow && !explicitDistrict ? previous.area || "Wakefield city centre" : null;
+    if (narrow || previous.area) return {...delta,topic:"food",reference:true,operation:"filter",
+      area,clearSelection:true,placeTime:{mode:"now"},dateRange:null,weekday:null,
+      needs:previous.needs,requirements:{...delta.requirements,checkedOpenSearch:true,
+        coffeeStreets:[],coffeeCentres:[],coffeeLocation:null,eventFocus:null,outing:null}};
+    if (wider) return {...delta,topic:"food",operation:"clarify",
+      requirements:{...delta.requirements,alreadyDistrictFoodSearch:true}};
+  }
+  if (acknowledgement || (acceptWider && previous.topic === "food" && previous.selectedId)) {
     delta.operation = "ack";
     return delta;
   }
@@ -1017,7 +1035,7 @@ export async function extractIntentAndDelta(
   if (!place && !namedEvent && !isEvent && !isActivity && !isGuide && !services && !asksParking &&
       (previous.topic === "food" || hasVenueType) &&
       (looksNamed || hasVenueType) && /^[\p{L}\d][\p{L}\d '&+.-]{1,60}$/u.test(venueText) &&
-      label.split(" ").length <= 6 && !/\b(?:there|it|they|which|ones|what|when|how|does|are|could|would|should|typical|hours|just|skip|without|desserts?|sushi|pizza|burgers?|steak|tapas|curry|sandwiches|somewhere|anything|anywhere|any|other|others|more|else|near|now|late|in|at|around|only|free|cheap|after|before|book|east|west|north|south|menu|vegan|takeaways|breakfast|brunch|lunch|dinner|week|options|places|tomorrow|today|tonight|cafes|restaurants|open|closing|like)\b/.test(label) &&
+      label.split(" ").length <= 6 && !/\b(?:there|it|they|which|ones|what|when|how|yes|yeah|sure|wider|search|try|check|please|go ahead|does|are|could|would|should|typical|hours|just|skip|without|desserts?|sushi|pizza|burgers?|steak|tapas|curry|sandwiches|somewhere|anything|anywhere|any|other|others|more|else|near|now|late|in|at|around|only|free|cheap|after|before|book|east|west|north|south|menu|vegan|takeaways|breakfast|brunch|lunch|dinner|week|options|places|tomorrow|today|tonight|cafes|restaurants|open|closing|like)\b/.test(label) &&
       delta.area === undefined && delta.weekday === undefined && !delta.dateRange && (!delta.needs?.length || hasVenueType)) {
     return {...delta,topic:"food",operation:"detail",clearSelection:true,placeTime:null,
       requirements:{...delta.requirements,unverifiedVenueLabel:venueText,eventFocus:null,outing:null}};

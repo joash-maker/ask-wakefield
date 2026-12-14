@@ -717,7 +717,9 @@ export function renderResponse(payload: VerifiedPayload) {
           : ".");
     if ((ctx.streetFallback || ctx.centreFallback) && records.length)
       reply += "\n\nThese listings don’t confirm opening hours.";
-    question = !records.length && ctx.nowDining === "sit-down"
+    question = time?.mode === "now" && state.constraints.checkedOpenSearch === true
+      ? (state.area ? "Would you like me to try a wider area?" : "")
+      : !records.length && ctx.nowDining === "sit-down"
       ? "Would you like to check takeaway options or a wider area?"
       : !records.length && centres.length
       ? "Would you like me to check nearby streets?"
@@ -884,6 +886,8 @@ export function renderResponse(payload: VerifiedPayload) {
       ? [...(state.dateRange && ["this-week","next-week","weekend"].includes(state.dateRange.kind) && !state.weekday ? ["What about Saturday?"] : []),
          ...(!state.freeOnly ? ["Free events only"] : []),
          ...(!state.family ? ["Family activities"] : [])].slice(0, 3)
+    : mode === "place-list" && question === "Would you like me to try a wider area?" &&
+      ctx.placeTime?.mode === "now" && state.constraints.checkedOpenSearch === true ? ["Try a wider area"]
     : /^(?:place-list|place-detail|place-hours)$/.test(mode) && question && state.topic==="food" ? ["Any others?"]
     : mode === "clarify"
     ? ["What’s on this week in Wakefield?", "Where can I get coffee in Wakefield?", "When are my bins collected?"]

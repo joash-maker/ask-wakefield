@@ -107,6 +107,20 @@ try{
  assert.match(street.reply,/on Wood Street[\s\S]*Open Fixture/);
  assert.doesNotMatch(street.reply,/Wrong Street Fixture|Pickup Fixture|No Dining Evidence|Duplicate One|Duplicate Two|Munchiz Wakefield/);
  assert.match(street.reply,/Sit-down restaurants[\s\S]*Qubana[\s\S]*https:\/\/www.qubana.co.uk\/contact/);
+ assert.deepEqual(street.followups,["Try a wider area"]);
+ for(const wording of ["Yes", "Yes please", "Try a wider area"]) {
+  const wide=await ask(wording,street);
+  assert.match(wide.reply,/Sit-down restaurants in Wakefield city centre, listed open now[\s\S]*Wrong Street Fixture/,wording);
+  assert.doesNotMatch(wide.reply,/verify a listing for|Pickup Fixture|Duplicate/,wording);
+  assert.equal(wide.state.area,"Wakefield city centre",wording);
+  const district=await ask("Try a wider area",wide);
+  assert.match(district.reply,/Sit-down restaurants in the Wakefield district, listed open now/);
+  assert.doesNotMatch(district.reply,/try a wider area|Leeds Fixture/);
+  const all=await ask("Try a wider area",district);
+  assert.match(all.reply,/already checked across the Wakefield district/);
+ }
+ const ack=await ask("Yes",fresh);
+ assert.doesNotMatch(ack.reply,/verify a listing for/);
  const filteredAgain=await ask('Anything else open now?',street);
  assert.match(filteredAgain.reply,/Sit-down restaurants/);
  assert.doesNotMatch(filteredAgain.reply,/Pickup Fixture|Duplicate/);

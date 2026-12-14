@@ -694,7 +694,7 @@ async function events(
         scopedLive.length ? readCityVenues(lookupWindow,{sourceIds:scopedLive}) :
           cityEnabled ? readCityVenues(lookupWindow, { includeMuseum: s.family }) :
           theatreToday ? readCityVenues(lookupWindow,{sourceIds:["theatre"]}) :
-          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums"],districtFamily:true}) :
+          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums","nostell"],districtFamily:true}) :
           museumGap ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
       ]);
       const reviewed = [
@@ -739,7 +739,7 @@ async function events(
             ? readCityVenues(lookupWindow,{sourceIds:[venue.id]})
             : cityEnabled && (cityPreview || process.env.AW_EVENT_CATALOGUE_ENABLED!=="true")
               ? readCityVenues(lookupWindow, { includeMuseum: s.family }) : null,
-          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums"],districtFamily:true}).catch(()=>null) :
+          s.family && setting === "indoor" ? readCityVenues(lookupWindow,{sourceIds:["museums","nostell"],districtFamily:true}).catch(()=>null) :
             districtFamilyWeekend ? readCityVenues(lookupWindow,{sourceIds:["museums","theatre","nostell"],districtFamily:true}).catch(()=>null) :
             s.family && !cityEnabled && !s.area && !venue ? readCityVenues(lookupWindow, {museumOnly:true}).catch(() => null) : null,
         ],
@@ -786,12 +786,18 @@ async function events(
     const text = [r.title,r.description].filter(Boolean).join(" ");
     const indoors = /\bindoor(?:s)?\b|\binside the (?:museum|library|gallery|theatre)\b/i.test(text);
     const outdoors = /\b(?:outdoors?|open[- ]air|outside|walking trail)\b/i.test(text);
-    let museumCraft = false;
+    let museumCraft = false, nostellBookFair = false;
     try {
       museumCraft = new URL(r.sourceUrl || r.url).hostname === "museumsandcastles.wakefield.gov.uk" &&
         /^family fun at (?:castleford|pontefract|wakefield) museum$/i.test(r.title || "");
+      const source = new URL(r.sourceUrl || r.url);
+      // National Trust lists the fair in the Riding School/Coach House. Its
+      // own published dates, audience and price still have to pass separately.
+      nostellBookFair = source.hostname === "www.nationaltrust.org.uk" &&
+        source.pathname.replace(/\/$/,"") === "/visit/yorkshire/nostell/events/0a7e1e7b-28b5-4b99-a4a7-0bcc2ba8aa8d" &&
+        /^pre-loved book fair$/i.test(r.title || "");
     } catch {}
-    return setting==="indoor" ? !outdoors && (indoors || museumCraft) : outdoors && !indoors;
+    return setting==="indoor" ? !outdoors && (indoors || museumCraft || nostellBookFair) : outdoors && !indoors;
   });
   if (venue) raw=raw.filter(r=>atEventVenue(r,venue));
   const inCity = (r: any) => eventInWakefieldCity(r) || Boolean(serviceKind && r.sourceId === "st-john-midnight");

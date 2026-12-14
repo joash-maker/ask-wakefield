@@ -33,6 +33,9 @@ const row=(id,name,formattedAddress,primaryType,fields={})=>({
 const cafe=row("c","City Coffee Shop","12 Northgate, Wakefield WF1 3BH","coffee_shop");
 const distal=row("p","Pontefract Coffee Shop","8 Ropergate, Pontefract WF8 1LP","coffee_shop");
 const restaurant=row("r","Smokehouse Fixture","19 Northgate, Wakefield WF1 3BH","restaurant");
+const corner=row("ck","Corner Kitchen Café","1-3 High Street, Normanton WF6 2AD","cafe",{
+ currentOpeningHours:{openNow:true,weekdayDescriptions:["Monday: 7:30 AM – 1:30 AM"],periods:[{open:{day:1,hour:7,minute:30},close:{day:2,hour:1,minute:30}}]}
+});
 const calder=row("cx","Starbucks Coffee","Plot 17 Calder Park, Wakefield WF2 7UA","coffee_shop",{businessStatus:"CLOSED_TEMPORARILY"});
 globalThis.Date=class extends RealDate{
  constructor(...xs){super(...(xs.length ? xs : ["2026-12-14T18:13:00Z"]));}
@@ -47,7 +50,7 @@ globalThis.fetch=async (input,opt={})=>{
  if(u.includes("places.googleapis.com")){
   const q=JSON.parse(opt.body);
   if(q.pageSize===1) return Response.json({places:[{location:position}]});
-  return Response.json({places:[restaurant,cafe,distal,...(negative?[calder]:[])]});
+  return Response.json({places:[restaurant,cafe,distal,corner,...(negative?[calder]:[])]});
  }
  return new Response("",{status:404});
 };
@@ -60,7 +63,7 @@ async function ask(content){
 try {
  const result=await ask("Any coffee shops open right now?");
  assert.match(result,/Starbucks Calder Park drive-through[\s\S]*06:00–22:00[\s\S]*starbucks\.co\.uk[\s\S]*City Coffee Shop[\s\S]*Pontefract Coffee Shop/);
- assert.doesNotMatch(result,/Smokehouse Fixture|kitchen/);
+ assert.doesNotMatch(result,/Smokehouse Fixture|kitchen|Corner Kitchen/);
  const named=await ask("Any coffee shops open now near Denby Dale Road?");
  assert.match(named,/Calder Park and Durkar[\s\S]*Starbucks Calder Park/);
  assert.doesNotMatch(named,/Pontefract Coffee Shop|City Coffee Shop/);
@@ -70,7 +73,8 @@ try {
  assert.equal(lookups,2);
  const after=await ask("Any coffee shops open after 7 pm?");
  assert.match(after,/hours extending past 7pm on Monday[\s\S]*Starbucks Calder Park[\s\S]*06:00–22:00[\s\S]*City Coffee Shop[\s\S]*Pontefract Coffee Shop/);
- assert.doesNotMatch(after,/listed open now|Smokehouse Fixture/);
+ assert.doesNotMatch(after,/listed open now|Smokehouse Fixture|Corner Kitchen|couldn’t confirm its Monday hours/);
+ assert.equal((after.match(/06:00–22:00/g)||[]).length,1);
  const afterClose=await ask("Any coffee shops open after 10 pm?");
  assert.doesNotMatch(afterClose,/Calder Park/);
  const tomorrow=await ask("Any coffee shops open after 7 pm tomorrow?");

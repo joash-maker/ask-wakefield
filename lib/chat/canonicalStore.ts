@@ -46,7 +46,7 @@ import { timesForCard } from "../event-session-times.js";
 import { londonCalendar } from "../event-request-policy.js";
 import { PLACES } from "../askwakefield-places-data.js";
 import { foodStreets, onFoodStreet, foodCentres, foodCentreAt, foodCentreForBranch, foodBranchName, reviewedCentreCafes } from "./foodLocation.ts";
-import { calderParkCoffee, checkedCalderParkCoffee, coffeeShopCategory, isCalderParkCoffee } from "./reviewedLateCoffee.ts";
+import { calderParkCoffee, checkedCalderParkCoffee, coffeeShopCategory, cornerKitchenUnverifiedEvening, isCalderParkCoffee } from "./reviewedLateCoffee.ts";
 import { placeReasons, selectedLocalPlace } from "./entityIdentity.ts";
 import * as knowledge from "../askwakefield-places.js";
 import { chatNavigation } from "../chat-navigation.js";
@@ -1536,11 +1536,13 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     (requested?.day == null || requested.day === weekdayIndex) &&
     !/\b(?:tomorrow|next|weekend|week)\b/i.test(s.question);
   const checkedCoffee = checkedCoffeeNow || lateCoffee;
+  const localHour = +new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",hourCycle:"h23"}).format(clock);
+  const eveningCoffee = lateCoffee || (checkedCoffeeNow && (localHour >= 17 || localHour < 6));
   const localCalder = s.area === "Calder Park and Durkar";
   const hasSubtype = /\b(?:independent|dog|accessible|step[- ]free|wheelchair|kids?|child|outdoor|cheap|quiet|vegan|halal|menu|allerg\w*|gluten|decaf|drive[- ]?(?:through|thru)|not|only)\b/i.test(s.question);
   const checkCalder = (checkedCoffeeNow || afterToday) && (!s.area || localCalder) && !coffeeStreets.length &&
     !scopedCentres.length && !s.restrictions.length && !hasSubtype &&
-    (afterToday || localCalder || +new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",hourCycle:"h23"}).format(new Date()) >= 16);
+    (afterToday || localCalder || localHour >= 16);
   const operatorHours = checkCalder ? checkedCalderParkCoffee(clock, afterToday ? Number(requested?.hour)*60+Number(requested?.minute||0) : undefined) : Promise.resolve(null);
   const timing =
     requested?.mode === "now"
@@ -1584,7 +1586,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     premises.set(addr,names);
   }
   let records: CanonicalRecord[] = checkedPlaces
-    .filter((p: any) => (!checkedCoffee || coffeeShopCategory(p)) && (!currentRestaurantSearch || ((premises.get(openFoodAddress(p.address))?.size ?? 0) < 2 && !unresolvedWoodStreetTradingName(p))) &&
+    .filter((p: any) => (!checkedCoffee || coffeeShopCategory(p)) && (!eveningCoffee || !cornerKitchenUnverifiedEvening(p)) && (!currentRestaurantSearch || ((premises.get(openFoodAddress(p.address))?.size ?? 0) < 2 && !unresolvedWoodStreetTradingName(p))) &&
       (nowDining === "sit-down" ? p.dineIn === true || p.dineIn == null && reviewedQubana(p) :
        nowDining === "takeaway" ? p.takeout === true : true))
     .map((p: any) =>

@@ -673,7 +673,7 @@ export function renderResponse(payload: VerifiedPayload) {
       return [
         `**${r.id===top?.id ? "I’d start with " : ""}${r.title}**${r.address ? "\n" + r.address : ""}`,
         reviewed ? reviewed.reason+" [Venue information]("+reviewed.url+")" : cafeReason(r),
-        state.operation === "hours" ? hoursLine(r, state.weekday).trim() : "",
+        state.operation === "hours" && !r.fields.publishedCoffeeHours ? hoursLine(r, state.weekday).trim() : "",
         [r.sourceUrl && `[Branch details](${r.sourceUrl})`,
           mapAction(r.title, r.address, r.postcode)].filter(Boolean).join(" · "),
       ].filter(Boolean).join("\n");

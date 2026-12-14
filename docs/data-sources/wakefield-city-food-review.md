@@ -36,3 +36,8 @@ Explicit evening cutoffs (for example, “open after 7 pm”) use the same
 coffee-shop ranking. The Calder Park check is limited to today's dated schedule
 and requires closing strictly after both the cutoff and the current time. It
 does not supply today's hours for another day or label a later visit “open now”.
+
+Corner Kitchen Café in Normanton is excluded from evening and overnight
+shortlists until its branch confirms evening service. The FSA verifies the
+venue identity, not hours, and the directories disagree about the closing time.
+This review hold does not remove it from ordinary café discovery.

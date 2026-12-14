@@ -11,6 +11,11 @@ export const isCalderParkCoffee = (p: any) =>
   /\bstarbucks\b/.test(identityText(p.name || p.title)) &&
   (postcodeOf(p.address || p.postcode) === "WF27UA" ||
     /\bcalder park\b/.test(identityText(p.address)));
+// This exact branch has conflicting evening hours in public listings.
+export function cornerKitchenUnverifiedEvening(p: any) {
+  return /^corner kitchen(?: cafe)?$/.test(identityText(p.name || p.title)) &&
+    postcodeOf(p.address || p.postcode) === "WF62AD";
+}
 export function coffeeShopCategory(p: any) {
   const coffee = /^(?:cafe|coffee_shop|coffee_stand|coffee_store)$/;
   return coffee.test(p.primaryType || "") ||

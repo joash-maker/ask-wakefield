@@ -19,6 +19,10 @@ export const placeReasons: Record<string, {text: string, source?: string}> = {
   "AW-031": { text: "Speciality coffee and fresh bakes from independent suppliers." },
   "AW-032": { text: "An independent speciality coffee shop that also sells plants." },
   "AW-R011": { text: "Greek street food in Wakefield city centre." },
+  "AW-R012": {text:"Cocktail lounge in Albion Court."},
+  "AW-R013": {text:"Delicatessen and grazing bar on Westgate."},
+  "AW-R014": {text:"Wine bar on Wood Street."},
+  "AW-R015": {text:"Independent gift shop, separate from Haus Coffee & Plants."},
   "AW-035": { text: "Brownies, blondies and cookies to sit in or take away.", source: "https://experiencewakefield.co.uk/venue/bakes-by-vanilla-bean/" },
 };
 export function selectedLocalPlace(state: any) {
@@ -35,6 +39,7 @@ const aliases: Record<string, string> = {
   "kra ft wakefield": "KRA:FT Koffee",
   "kra ft coffee": "KRA:FT Koffee",
   haus: "Haus Coffee & Plants",
+  "haus coffee": "Haus Coffee & Plants",
   "haus coffee and plants": "Haus Coffee & Plants",
   "bob berts wakefield": "Bob & Berts, Trinity Walk",
   "caffe nero": "Caffé Nero, Trinity Walk",
@@ -45,7 +50,7 @@ export function resolvePlace(raw: any) {
     (p) =>
       p.id === raw.id ||
       identityText(p.name) === name ||
-      p.name === aliases[name] || (p.id === "AW-R011" && p.aliases?.some(alias => identityText(alias) === name)),
+      p.name === aliases[name] || (/^AW-R01[1-5]$/.test(p.id) && p.aliases?.some(alias => identityText(alias) === name)),
   );
   const code = postcodeOf(raw.postcode || raw.address || raw.formattedAddress);
   if (

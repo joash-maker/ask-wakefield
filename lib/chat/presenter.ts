@@ -643,7 +643,7 @@ export function renderResponse(payload: VerifiedPayload) {
       }
       const evidenceLink = mode === "place-hours" ? ctx.detailsUrl || r.sourceUrl : r.sourceUrl;
       const links = [
-        evidenceLink && `[${mode === "place-hours" ? "Published hours" : "Venue details"}](${evidenceLink})`,
+        evidenceLink && `[${mode === "place-hours" && r.openingHours ? "Published hours" : "Venue details"}](${evidenceLink})`,
         mapAction(r.title, r.address, r.postcode),
       ].filter(Boolean);
       if (links.length) reply += "\n\n" + links.join(" · ");
@@ -695,13 +695,16 @@ export function renderResponse(payload: VerifiedPayload) {
         : records.map(renderCafe).join("\n\n");
     reply = records.length
       ? `${state.operation === "more" ? "Some more checked listings" : "A few options"} ${relation} ${scope}${ctx.coffeeDiscovery?.nowOnly ? ", listed open now" : timeNote || ""}:\n\n` + cards
+      : time?.mode === "now"
+        ? `I couldn’t verify any ${state.needs.includes("food") ? "places to eat" : "coffee shops"} listed as open now ${relation} ${scope}.`
       : ctx.strict
         ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
         : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
-    if (!records.length && !ctx.strict && (streets.length || requestedClock || state.operation === "more")) {
+    if (!records.length && !ctx.strict && time?.mode !== "now" && (streets.length || requestedClock || state.operation === "more")) {
       const what = state.operation === "more" ? "any more coffee shops" : "coffee shops";
       reply = `I couldn’t verify ${what} ${relation} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
     }
+    if (time?.mode === "now" && records.length) reply += "\n\nListed opening status can change. Check the branch before travelling; opening hours don’t confirm the kitchen is still serving.";
     if (ctx.strict && records.length)
       reply += "\n\n" + records.map(r => `[${r.title} menu](${r.fields.hotChocolateSource})`).join("\n") +
         "\n\nThose are published branch hours, not a guarantee of availability on the day.";

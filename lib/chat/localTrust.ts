@@ -20,7 +20,7 @@ export function trustAnswer(q:string, previous:ConversationState){
   if (civic) return to(civic.reply, ...civic.links as [string,string][]);
   // Only an explicit destination, not a Leeds–Wakefield journey or a Wakefield
   // event mentioning a team or place outside the district.
-  const area=q.match(/^(?:(?:what|how) about |(?:in|near) |(?:what[’']?s on|things to do|places to eat|coffee shops|cafés) (?:in|near) )?(leeds(?: city centre)?|bradford|huddersfield|kirklees|dewsbury|barnsley|sheffield|york|doncaster|halifax)(?: (?:today|tonight|tomorrow|this (?:week|weekend)|next week))?[?.!\s]*$/i)?.[1];
+  const area=q.match(/^(?:(?:what|how) about |(?:in|near) |(?:what[’']?s on|things to do|places to eat|coffee shops|cafés) (?:in|near) )?(leeds(?: city centre)?|bradford|huddersfield|kirklees|dewsbury|barnsley|sheffield|york|doncaster|halifax)(?: (?:today|tonight|tomorrow|this (?:week|weekend)|next week))?[?.!\s]*$/i)?.[1] || q.match(/\b(?:restaurants?|caf[eé]s?|coffee shops?|places to eat|anything)\b[^?!.]{0,36}\bopen (?:right )?now (?:in|near) (leeds(?: city centre)?|bradford|huddersfield|kirklees|dewsbury|barnsley|sheffield|york|doncaster|halifax)[?.!\s]*$/i)?.[1];
   if (area){
     const leeds=/^leeds/i.test(area), service=previous.topic==="services";
     const url=leeds?(service?"https://www.leeds.gov.uk/":"https://www.visitleeds.co.uk/"):null;

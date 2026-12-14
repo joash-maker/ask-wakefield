@@ -13,7 +13,7 @@ import {
   requestedPlaceTimeConstraint,
   outingServices,
 } from "./providers/sourceReaders.js";
-import { placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
+import { identityText, placeDay, placeParkingFollowup, resolvePlace, selectedLocalPlace, shortPlaceDay } from "./entityIdentity.ts";
 import { PLACES } from "../askwakefield-places-data.js";
 import { foodLocationReply } from "./foodLocation.ts";
 const norm = (s: string) =>
@@ -69,6 +69,24 @@ export async function extractIntentAndDelta(
         q,
       ),
   };
+  // Resolve the current turn's venue before considering any earlier selection.
+  const venueText = q.replace(/^(?:and |so )?(?:what about |how about |tell me about |where is |is |what time (?:does|do) |when (?:does|do) )/i, "")
+    .replace(/[?!. ]+$/, "")
+    .replace(/(?:['’]s)?\s+(?:open|close|opening hours)(?:\s+(?:right now|now|today|tonight|tomorrow|(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)))?$/i, "")
+    .replace(/\s+(?:bar|deli)\s+(?:in\s+)?wakefield$/i, "")
+    .replace(/\s+(?:in\s+)?wakefield(?: city centre)?$/i, "");
+  const exactVenue = resolvePlace({name: venueText});
+  if (!asksParking && exactVenue && /^AW-R01[2-5]$/.test(exactVenue.id)) {
+    const hours = /\b(?:hours?|open|close|closing)\b/i.test(q);
+    const day = q.match(placeDay)?.[1]?.toLowerCase();
+    const visitDate = day && ["today","tomorrow"].includes(day) ? eventWeekWindow(day) : undefined;
+    const weekday = visitDate
+      ? new Intl.DateTimeFormat("en-GB",{weekday:"long",timeZone:"Europe/London"}).format(new Date(visitDate.start+"T12:00:00Z")).toLowerCase()
+      : day;
+    return {...delta,topic:"food",newTopic:true,area:"Wakefield city centre",
+      operation:hours ? "hours" : "detail",selectedId:exactVenue.id,selectedName:exactVenue.name,
+      ...(weekday ? {weekday} : {}),...(visitDate ? {dateRange:visitDate} : {})};
+  }
   const shortGyros = /^(?:(?:any|some)\s+)?gyros[?!. ]*$/i.test(q);
   const heldDiningArea = previous.topic === "food" && previous.area && previous.area !== "Wakefield city centre";
   const dishInWakefield = /^(?:(?:where (?:can|could) (?:i|we) (?:get|eat|find)|(?:find|recommend) (?:me )?|any)\s+)?(?:some )?gyros(?: (?:in|near) (?:the )?wakefield(?: city centre| district)?)?[?!. ]*$/i.test(q);
@@ -170,6 +188,24 @@ export async function extractIntentAndDelta(
       ...(visitDate ? {dateRange:visitDate} : {}),
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
+  const genericOpen = /^(?:and |so |what about )?(?:(?:is (?:there )?)?(?:anything|anywhere) (?:still )?open|what(?:['’]s| is) open)(?: (?:right )?now)?(?: (?:in|near) [a-z ]{2,32})?[?!. ]*$/i.test(q);
+  const mealOpen = /\b(?:food|caf[eé]s?|coffee|restaurants?|takeaways?|places? to eat|somewhere to eat)\b/i.test(q) &&
+    !/\b(?:events?|market|festival|pharmacy|chemist|family|kids?|gluten|allerg\w*|vegan|wheelchair|accessible|halal|parking|station|after|before)\b/i.test(q);
+  if ((clockRequirement?.mode === "now" || genericOpen) && !/\b(?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|after|before|later|next|weekend|at \d|market|festival|pharmacy|chemist|library|supermarket|swimming|car park)\b/i.test(q) && !exactVenue && (genericOpen || mealOpen && !/^(?:is|does) (?!there\b|any\b|anywhere\b|anything\b)/i.test(q))) {
+    const town = q.match(/\b(pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby)\b/i)?.[1];
+    const area = town ? town[0].toUpperCase()+town.slice(1).toLowerCase() :
+      /\b(?:wakefield city|city centre|in town|central wakefield)\b/i.test(q) ? "Wakefield city centre" :
+      /\bwakefield(?: district)?\b/i.test(q) ? null : previous.topic === "food" ? previous.area : null;
+    const inherited = previous.topic === "food" && Boolean(previous.needs.length);
+    const needs = mealOpen ? [/\b(?:caf[eé]s?|coffee)\b/i.test(q) ? "coffee" : "food"]
+      : inherited ? previous.needs : [];
+    if (needs.length && needs.every(n=>n==="coffee" || n==="food")) return {...delta,topic:"food",operation:"filter",
+      newTopic:previous.topic!=="food",clearSelection:true,area,weekday:null,dateRange:null,placeTime:{mode:"now"},needs,
+      requirements:{...delta.requirements,checkedOpenSearch:true,restaurantSearch:needs[0]==="food",
+        cuisine:mealOpen ? null : previous.constraints.cuisine ?? null,eventFocus:null,outing:null}};
+    if (!needs.length && genericOpen && !/\b(?:events?|market|pharmacy|chemist|library|supermarket|swimming|shops?|car park)\b/i.test(q) && previous.topic === "general")
+      return {...delta,operation:"clarify",requirements:{...delta.requirements,openKindClarification:true}};
+  }
   const foodLocation = foodLocationReply(q, previous);
   if (foodLocation) return {
     ...delta,
@@ -226,7 +262,7 @@ export async function extractIntentAndDelta(
   )
     needs.push("snack");
   if (
-    /\b(?:dinner|meal|eat|eating|hungry|starving|restaurant|lunch|thali|takeaway|delivery|brunch|breakfast)\b/i.test(
+    /\b(?:dinner|meal|good food|eat|eating|hungry|starving|restaurants?|lunch|thali|takeaway|delivery|brunch|breakfast)\b/i.test(
       q,
     )
   )
@@ -316,11 +352,9 @@ export async function extractIntentAndDelta(
     delta.operation = "detail";
   }
   const place =
-    PLACES.find((p) => (" " + n + " ").includes(" " + norm(p.name) + " ")) ||
+    PLACES.find((p) => !/^AW-R01[2-5]$/.test(p.id) && (" " + n + " ").includes(" " + norm(p.name) + " ")) ||
     resolvePlace({name: q.replace(/^(?:what about|how about|tell me about|where is)\s+/i, "").replace(/[?!. ]+$/, "")}) ||
-    (/\bhaus\b/i.test(q)
-      ? PLACES.find((p) => p.name === "Haus Coffee & Plants")
-      : null);
+    resolvePlace({name: venueText});
   if (place && !isEvent && !isGuide && !services) {
     topic = "food";
     delta.selectedName = place.name;
@@ -523,7 +557,7 @@ export async function extractIntentAndDelta(
   }
   if (needs.length) delta.needs = needs;
   const restaurantQuery = needs.length === 1 && needs[0] === "food" &&
-    /\b(?:places? to eat|restaurants?)\b/i.test(q) && !delta.selectedId;
+    /\b(?:places? to eat|somewhere to eat|good food|restaurants?)\b/i.test(q) && !delta.selectedId;
   if (needs.length || delta.selectedId) {
     delta.requirements = {...delta.requirements, restaurantSearch: restaurantQuery, cuisine:null, diningStyle:null};
     if (restaurantQuery) {
@@ -963,6 +997,19 @@ export async function extractIntentAndDelta(
   }
   if (delta.topic==="events" && (delta.resetFilters || (broad && !delta.reference && !/\b(?:indoors?|under cover|rainy day|outdoors?)\b/i.test(q)))) {
     delta.requirements = {...delta.requirements,eventSetting:null};
+  }
+  const label = identityText(venueText);
+  const hasVenueType = /\b(?:bar|lounge|deli|bistro|pizzeria|restaurant|cafe|coffee shop|gift shop|kitchen)$/.test(label) && label.split(" ").length > 1;
+  const looksNamed = /^(?:where is|tell me about|is .+ open)\b/i.test(q) ||
+    /^[\p{Lu}][\p{L}\d '&+.-]{1,60}$/u.test(venueText) ||
+    (/^(?:what about|how about)\b/i.test(q) && !delta.needs?.length);
+  if (!place && !namedEvent && !isEvent && !isActivity && !isGuide && !services && !asksParking &&
+      (previous.topic === "food" || hasVenueType) &&
+      (looksNamed || hasVenueType) && /^[\p{L}\d][\p{L}\d '&+.-]{1,60}$/u.test(venueText) &&
+      label.split(" ").length <= 6 && !/\b(?:there|it|they|which|ones|what|when|how|does|are|could|would|should|typical|hours|just|skip|without|desserts?|sushi|pizza|burgers?|steak|tapas|curry|sandwiches|somewhere|anything|anywhere|any|other|others|more|else|near|now|late|in|at|around|only|free|cheap|after|before|book|east|west|north|south|menu|vegan|takeaways|breakfast|brunch|lunch|dinner|week|options|places|tomorrow|today|tonight|cafes|restaurants|open|closing|like)\b/.test(label) &&
+      delta.area === undefined && delta.weekday === undefined && !delta.dateRange && (!delta.needs?.length || hasVenueType)) {
+    return {...delta,topic:"food",operation:"detail",clearSelection:true,placeTime:null,
+      requirements:{...delta.requirements,unverifiedVenueLabel:venueText,eventFocus:null,outing:null}};
   }
   return delta;
 }

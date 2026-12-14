@@ -19,12 +19,21 @@ const places=[
  row('700','Mocca Moocho','10 Cross Square, Wakefield WF1 1PH')
 ];
 const {default:handler}=await import("../api/chat.js");
-let i=0,aiCalls=0;
+let i=0,aiCalls=0,nowSearches=0,provideOpen=true;
 globalThis.fetch=async (input,opts={})=>{
  const u=String(input);
  if(u.includes('anthropic')||u.includes('api.openai.com')){aiCalls++;return new Response('',{status:503});}
  if(u.includes('places.googleapis.com')){
   const q=JSON.parse(opts.body);
+  if(q.openNow){
+   nowSearches++;
+   const option=(id,name,openNow,position=loc)=>({...row(id,name,'5 Wood Street, Wakefield WF1 2ED'),primaryType:'restaurant',location:position,currentOpeningHours:openNow===undefined?{}:{openNow}});
+   return Response.json({places:[
+    ...(provideOpen?[option('810','Open Fixture',true)]:[]),
+    option('820','Closed Fixture',false),option('830','Unknown Fixture',undefined),
+    option('840','Leeds Fixture',true,{latitude:53.8,longitude:-1.55})
+   ]});
+  }
   return Response.json({places:q.pageSize===1?[{location:loc}]:places});
  }
  return new Response('',{status:404});
@@ -50,6 +59,45 @@ try{
  assert.match(position.reply,/Gyros Bros/);
  const coffee=await ask('Where can I get good food or coffee in Wakefield?');
  assert.match(coffee.reply,/KRA:FT/);
+ for(const [query,pattern] of [
+  ['Lost Property bar Wakefield',/Lost Property[\s\S]*3 Albion Court[\s\S]*experiencewakefield/],
+  ['Paitre deli',/Paître[\s\S]*83 Westgate/],
+  ['Stir Day and Night',/Stir Day & Night[\s\S]*4 Wood Street/],
+  ['Haus gift shop',/Haus Gift Shop[\s\S]*41 Northgate/],
+  ['Haus Coffee',/Haus Coffee & Plants[\s\S]*45 Northgate/],
+ ]) {
+  for(const prior of [undefined, fresh]){
+   const match=await ask(query,prior);
+   assert.match(match.reply,pattern,query);
+   assert.doesNotMatch(match.reply,/Gyros Bros/,query);
+  }
+ }
+ const miss=await ask('What about Amber Fox Bistro?',fresh);
+ assert.match(miss.reply,/couldn’t verify a listing for “Amber Fox Bistro”/);
+ assert.doesNotMatch(miss.reply,/Gyros Bros|KRA:FT/);
+ assert.equal(miss.state.selectedName,null);
+ const realFollow=await ask('Is it open now?',fresh);
+ assert.match(realFollow.reply,/Gyros Bros[\s\S]*couldn’t refresh/);
+ const book=await ask('Where can I book?',fresh);
+ assert.match(book.reply,/Gyros Bros[\s\S]*can’t check live availability/);
+ const goodFood=await ask('Where can I go for good food in Wakefield?');
+ assert.match(goodFood.reply,/Gyros Bros/);
+ assert.doesNotMatch(goodFood.reply,/KRA:FT|Wired Whippet/);
+ const noHours=await ask('Is Paître open now?',fresh);
+ assert.match(noHours.reply,/Paître[\s\S]*couldn’t refresh/);
+ assert.doesNotMatch(noHours.reply,/Gyros Bros|Open Fixture/);
+ const open=await ask('Any restaurants open now in Wakefield city centre?');
+ assert.match(open.reply,/listed open now[\s\S]*Open Fixture[\s\S]*kitchen/);
+ assert.doesNotMatch(open.reply,/Closed Fixture|Unknown Fixture|Leeds Fixture/);
+ const openFollow=await ask('Anything open now?',await ask('Places to eat in Wakefield city centre'));
+ assert.match(openFollow.reply,/Open Fixture/);
+ const openAsk=await ask('Is anything open now?');
+ assert.match(openAsk.reply,/somewhere to eat, a café, or something else/);
+ provideOpen=false;
+ const noOpen=await ask('Any restaurants open now in Wakefield city centre?');
+ assert.match(noOpen.reply,/couldn’t verify any places to eat listed as open now/);
+ assert.doesNotMatch(noOpen.reply,/Gyros Bros|KRA:FT|Closed Fixture|Unknown Fixture/);
+ assert.ok(nowSearches >= 3);
  assert.equal(aiCalls,0);
 }finally{globalThis.fetch=original;}
 console.log('Short dish and venue terms, restaurant-only retrieval and unchanged coffee discovery passed.');

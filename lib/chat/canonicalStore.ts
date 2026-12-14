@@ -1067,7 +1067,7 @@ async function namedPlace(s: ConversationState): Promise<Retrieval | null> {
       }
     : null;
   let openingHours = null;
-  if (s.operation === "hours") {
+  if (s.operation === "hours" && !/^AW-R01[3-5]$/.test(p.id)) {
     try {
       const r = await fetch(detailsUrl, { signal: AbortSignal.timeout(6000) });
       if (r.ok) {
@@ -1487,7 +1487,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     },"reviewed-pontefract-gyros")!;
   }
   const strict = strictPlaceEvidence(s.question);
-  if (!strict && s.lastIntent === "food.open_at")
+  if (!strict && !s.constraints.checkedOpenSearch && s.lastIntent === "food.open_at")
     return (
       publishedFood(s, messages) ||
       base([], "place-list", "published-place-options")
@@ -1636,7 +1636,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
       records.filter((r: CanonicalRecord) => foodCentreForBranch(r.title,r.address || "") === centre).slice(0, perCentre));
   } else records = records.slice(0, 5);
   if (
-    !cuisine && !strict && !records.length && !coffeeStreets.length && !scopedCentres.length && !coffeeLocation &&
+    !cuisine && !strict && !s.constraints.checkedOpenSearch && !records.length && !coffeeStreets.length && !scopedCentres.length && !coffeeLocation &&
     needs.some((n) => ["food", "dessert"].includes(n)) &&
     !needs.includes("hot_chocolate")
   ) {
@@ -1654,7 +1654,7 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
     const g = publishedFood(s, messages, result);
     if (g) return g;
   }
-  if (cuisine && !records.length) return guidance({
+  if (cuisine && !records.length && !s.constraints.checkedOpenSearch) return guidance({
     reply:`I couldn’t verify a ${cuisine[0].toUpperCase()+cuisine.slice(1)} food option ${s.area?"in "+s.area:"in the Wakefield district"} from the listings I checked. That doesn’t mean there isn’t one. I can check another town if you’d like.`,
     sources:[],
   },"scoped-cuisine-no-match")!;
@@ -1778,6 +1778,19 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (delta.requirements?.unverifiedVenueLabel) return guidance({
+    reply:"I couldn’t verify a listing for “"+delta.requirements.unverifiedVenueLabel+"” in the Wakefield district. If you know the street or have the venue’s own page, that can help identify it.",
+    sources:[],
+  },"unverified-named-venue")!;
+  if (delta.requirements?.openKindClarification) return guidance({
+    reply:"Are you looking for somewhere to eat, a café, or something else? Tell me which part of Wakefield if you have an area in mind.",
+    sources:[],
+  },"open-kind-clarification")!;
+  if (delta.requirements?.checkedOpenSearch) return food(state,messages);
+  if (typeof delta.selectedId === "string" && /^AW-R01[2-5]$/.test(delta.selectedId)) {
+    const result = await namedPlace(state);
+    if (result) return result;
+  }
   if (delta.requirements?.namedMenuRequest) return guidance(namedMenuAnswer(state.constraints.namedMenuRequest))!;
   if (delta.requirements?.contextualBooking)
     return guidance(bookingSignpost(contextualBooking(state),/\byou\b.*\b(?:book|reserve)\b/i.test(state.question)))!;

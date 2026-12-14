@@ -259,6 +259,61 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .district-footer-bottom{grid-template-columns:1fr;gap:12px}
  .district-footer nav a{min-height:44px}
 }
+/* Give the first question room on normal laptop and tablet screens. */
+@media(min-width:901px) and (max-height:1000px){
+ .editorial-hero{min-height:0;margin-top:18px}
+ .editorial-hero .hero-content{padding-top:23px;padding-bottom:24px}
+ .editorial-hero .hero-title{font-size:clamp(36px,4.1vw,54px)}
+ .editorial-hero .hero-desc{margin-top:11px;line-height:1.45}
+ .editorial-hero .hero-actions{margin-top:15px}
+ .assistant-section{padding-top:16px;align-items:start}
+ .assistant-section>.section-head{padding-top:15px}
+ .chat-wrap:not(.chat-active){min-height:0}
+ .chat-wrap:not(.chat-active) .messages{flex:1 0 auto;padding:14px 18px}
+ .chat-wrap:not(.chat-active) .msg-label{display:none}
+}
+@media(min-width:901px) and (max-height:710px){
+ .editorial-hero{margin-top:12px}
+ .editorial-hero .hero-content{padding-top:13px;padding-bottom:13px}
+ .editorial-hero .hero-eyebrow{margin-bottom:8px}
+ .editorial-hero .hero-title{font-size:clamp(32px,4vw,48px)}
+ .editorial-hero .hero-desc{margin-top:8px}
+ .editorial-hero .hero-actions{margin-top:11px}
+ .assistant-section{padding-top:12px}
+ .chat-wrap:not(.chat-active) .chat-header{padding-top:9px;padding-bottom:9px}
+ .chat-wrap:not(.chat-active) .messages{padding-top:10px;padding-bottom:10px}
+ .chat-wrap:not(.chat-active) .chips{padding-top:5px;padding-bottom:5px}
+ .chat-wrap:not(.chat-active) .input-area{padding-top:8px}
+}
+@media(min-width:601px) and (max-width:900px){
+ .editorial-hero{margin-top:15px}
+ .editorial-hero .hero-content{padding:18px 24px}
+ .editorial-hero .hero-title{font-size:clamp(30px,5.1vw,42px)}
+ .editorial-hero .hero-title br{display:none}
+ .editorial-hero .hero-desc{margin-top:10px;line-height:1.5}
+ .editorial-hero .hero-eyebrow{margin-bottom:9px}
+ .editorial-hero .hero-badge{position:static;width:fit-content;margin-top:7px}
+ .editorial-hero .hero-actions{margin-top:14px}
+ .assistant-section{padding-top:14px;gap:18px}
+ .assistant-shell{grid-row:1}
+ .assistant-section>.section-head{grid-row:2}
+ .chat-wrap:not(.chat-active){min-height:0}
+ .chat-wrap:not(.chat-active) .messages{flex:1 0 auto;padding-top:12px;padding-bottom:12px}
+ .chat-wrap:not(.chat-active) .msg-label{display:none}
+}
+@media(max-width:600px) and (max-height:610px){
+ .editorial-hero .hero-title{font-size:27px}
+ .editorial-hero .hero-content{padding:9px 13px}
+ .editorial-hero .hero-eyebrow{font-size:9px;letter-spacing:.045em}
+ .editorial-hero{margin-top:7px}
+ .assistant-section{padding-top:8px}
+ .chat-wrap:not(.chat-active) .messages{padding-top:7px;padding-bottom:7px}
+ .chat-wrap:not(.chat-active) .chips{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-top:4px;padding-bottom:4px;scroll-padding-inline:9px}
+ .chat-wrap:not(.chat-active) .input-area{padding-top:4px}
+ .chat-wrap:not(.chat-active) .chip{flex:none;white-space:nowrap}
+}
+.chat-controls-panel [hidden]{display:none!important}
+.install-help{max-width:26ch;margin:0;padding:3px 12px 9px;color:var(--guide-muted);font-size:12px;line-height:1.45}
 </style>
 <script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('aw-embedded');</script>
 <style>
@@ -353,6 +408,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
             <summary class="new-chat-btn" aria-label="Chat options" title="Chat options">⋯</summary>
             <div class="chat-controls-panel">
               <button type="button" id="copyChatBtn" onclick="closeChatControls(true); copyChatHistory()">Copy conversation</button>
+              <button type="button" id="pwaInstallMenu" hidden>Add to home screen</button>
+              <p id="pwaInstallHelp" class="install-help" hidden>In Safari, tap Share, then choose “Add to Home Screen”.</p>
             </div>
           </details>
         </div>
@@ -1363,6 +1420,14 @@ try {
 (function () {
   var notice = document.getElementById('pwaNotice');
   var deferredPrompt = null;
+  var installedThisVisit = false;
+  var installBtn = document.getElementById('pwaInstallMenu');
+  var installHelp = document.getElementById('pwaInstallHelp');
+  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var canShowIosHelp = isIos && /safari/i.test(navigator.userAgent) &&
+    !/crios|fxios|edgios|opios/i.test(navigator.userAgent);
+  var inEmbed = document.documentElement.classList.contains('aw-embedded');
 
   function showNotice(html) {
     if (!notice) return;
@@ -1396,54 +1461,58 @@ try {
       hideNotice();
       if (notice) notice.dataset.kind = '';
     }
+    updateInstallControl();
   }
   window.addEventListener('online', updateOnlineState);
   window.addEventListener('offline', updateOnlineState);
   updateOnlineState();
 
-  // Chromium install prompt (Android Chrome / Edge) — only when the browser offers it
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    deferredPrompt = e;
-    if (navigator.onLine && !window.matchMedia('(display-mode: standalone)').matches) {
-      showNotice(
-        '<div>Add Ask Wakefield to your home screen for quicker access.</div>' +
-        '<button type="button" class="primary" id="pwaInstall">Add</button>' +
-        '<button type="button" id="pwaDismiss">Not now</button>'
-      );
-      if (notice) notice.dataset.kind = 'install';
-      var installBtn = document.getElementById('pwaInstall');
-      var dismissBtn = document.getElementById('pwaDismiss');
-      if (installBtn) installBtn.onclick = function () {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        deferredPrompt.userChoice.finally(function () {
-          deferredPrompt = null;
-          hideNotice();
-        });
-      };
-      if (dismissBtn) dismissBtn.onclick = hideNotice;
+  // Install remains available, but only after someone opens Chat options.
+  // Offline is the only state allowed to show a page-level notice.
+  function updateInstallControl() {
+    if (!installBtn || !installHelp) return;
+    var available = !inEmbed && navigator.onLine && !installedThisVisit &&
+      !isStandaloneMode() && Boolean(deferredPrompt || canShowIosHelp);
+    installBtn.hidden = !available;
+    if (!available || deferredPrompt) installHelp.hidden = true;
+    if (available && canShowIosHelp && !deferredPrompt) {
+      installBtn.setAttribute('aria-controls', 'pwaInstallHelp');
+      installBtn.setAttribute('aria-expanded', String(!installHelp.hidden));
+    } else {
+      installBtn.removeAttribute('aria-controls');
+      installBtn.removeAttribute('aria-expanded');
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    event.preventDefault();
+    deferredPrompt = event;
+    updateInstallControl();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    installedThisVisit = true;
+    updateInstallControl();
+  });
+  window.addEventListener('pageshow', updateInstallControl);
+
+  if (installBtn) installBtn.addEventListener('click', function () {
+    if (!navigator.onLine || isStandaloneMode() || installBtn.hidden) return;
+    if (deferredPrompt) {
+      var prompt = deferredPrompt;
+      deferredPrompt = null;
+      // Call synchronously from the click so the native install keeps its user gesture.
+      try {
+        Promise.resolve(prompt.prompt()).catch(function () {}).finally(updateInstallControl);
+      } catch (e) {
+        updateInstallControl();
+      }
+      closeChatControls(true);
+    } else if (canShowIosHelp && installHelp) {
+      installHelp.hidden = !installHelp.hidden;
+      installBtn.setAttribute('aria-expanded', String(!installHelp.hidden));
     }
   });
-
-  // iOS Safari does not fire beforeinstallprompt. Show a quiet note only in Safari on iPhone/iPad.
-  var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (isIos && !isStandaloneMode() && navigator.onLine) {
-    // Delay slightly so it does not compete with the first view.
-    // Recheck connectivity and standalone mode before showing.
-    setTimeout(function () {
-      if (!navigator.onLine) return;
-      if (isStandaloneMode()) return;
-      if (notice && notice.style.display === 'block') return;
-      showNotice(
-        '<div>On iPhone or iPad: open the Share menu and choose “Add to Home Screen”.</div>' +
-        '<button type="button" id="pwaDismissIos">Dismiss</button>'
-      );
-      if (notice) notice.dataset.kind = 'ios';
-      var d = document.getElementById('pwaDismissIos');
-      if (d) d.onclick = hideNotice;
-    }, 4000);
-  }
 
   // Service worker — network-first shell, no API caching
   if ('serviceWorker' in navigator) {

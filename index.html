@@ -448,7 +448,7 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
     </div>
     <div class="assistant-links">
       <a href="/submit-event">+ Submit an event</a>
-      <a href="#seasonal">Browse seasonal ideas ↓</a>
+      <a href="#seasonal">Browse local ideas ↓</a>
     </div>
   </div>
 </section>
@@ -1350,12 +1350,7 @@ function copyEmbed() {
 (function() {
   var city = document.getElementById('seasonal-city-ask');
   var month = Number(new Intl.DateTimeFormat('en-GB', { month: 'numeric', timeZone: 'Europe/London' }).format(new Date()));
-  if (month >= 11) {
-    document.getElementById('seasonal-city-title').textContent = 'Christmas in Wakefield';
-    document.getElementById('seasonal-city-copy').textContent = 'Markets, panto and festive things to do. Ask what’s coming up before you head out.';
-    city.dataset.editorialAsk = 'What Christmas markets and festive events are on in Wakefield city centre this weekend?';
-    city.firstChild.nodeValue = 'Ask about Christmas ';
-  } else if (month <= 2) {
+  if (month <= 2) {
     document.getElementById('seasonal-city-title').textContent = month === 2 ? 'Rhubarb season' : 'A winter day in Wakefield';
     document.getElementById('seasonal-city-copy').textContent = month === 2
       ? 'Ask what’s happening for rhubarb season in the home of the Rhubarb Triangle.'

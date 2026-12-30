@@ -1,4 +1,4 @@
-import { eventWeekWindow, dateLabel } from "../event-week-window.js";
+import { eventWeekWindow, eventDiscoveryWindow, dateLabel } from "../event-week-window.js";
 import { londonCalendar, childAges } from "../event-request-policy.js";
 import type { ConversationState, TurnDelta } from "./types.ts";
 import {
@@ -184,6 +184,47 @@ export function residentDelta(
     requirements: { residentMode: mode },
     ...extra,
   });
+  // Place aliases and a work-friendly café request are discovery tasks,
+  // not unknown venue names. Only short follow-ups inherit these modes.
+  const dam = /\bnew[\s-]*miller[\s-]*dam\b/i;
+  const dateFollowUp = /^(?:(?:what|how) about |and )?(?:today|tomorrow|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|this weekend)(?: (?:morning|afternoon|evening))?[?!. ]*$/i;
+  const explicitDay = eventDiscoveryWindow(q, null) ||
+    (/\bthis weekend\b/i.test(q) ? {
+      kind: "weekend", start: cal.saturday, from: cal.saturday < cal.today ? cal.today : cal.saturday,
+      end: cal.sunday, today: cal.today,
+    } : /\b(?:right now|open now|tonight)\b/i.test(q) ? {
+      kind: "day", start: cal.today, from: cal.today, end: cal.today, today: cal.today,
+    } : null);
+  const priorMode = previous.constraints.residentMode;
+  const damFollowUp = priorMode === "dam-walk" && dateFollowUp.test(q);
+  if ((dam.test(q) && /\b(walk|walking|stroll|park|caf[eé]|coffee|lakeside)\b/i.test(q) &&
+       !/\b(?:directions|bus|train|cycling|bikes?|event|events|restaurant)\b/i.test(q)) || damFollowUp) {
+    return basic("dam-walk", {
+      area: "Newmillerdam",
+      dateRange: explicitDay || (damFollowUp ? previous.dateRange : null),
+      requirements: { residentMode: "dam-walk", residentEvening: /evening|tonight|after (?:[5-9]|1[0-2])\b/i.test(q) },
+    });
+  }
+  const workRequest = /\b(?:laptop|wi[ -]?fi|somewhere to work|work remotely)\b/i.test(q) &&
+    /\b(?:caf[eé]s?|coffee)\b/i.test(q);
+  const swap = q.trim().match(/^(?:(?:what|how) about |(?:and |try )?(?:in |near )?)([a-z ]+?)(?: instead)?[?.! ]*$/i);
+  const swapArea = priorMode === "work" && swap
+    ? areas.find((t) => t.toLowerCase() === swap[1].trim().toLowerCase() ||
+        (t === "Wakefield" && /^wakefield city centre$/i.test(swap[1])))
+    : undefined;
+  const workFollowUp = priorMode === "work" && dateFollowUp.test(q);
+  const areaQuery = q.replace(/wakefield district/gi, "");
+  const mentionedArea = areas.filter((t) => t !== "Wakefield").find((t) => new RegExp("\\b" + t + "\\b", "i").test(areaQuery)) ||
+    (/\bwakefield\b/i.test(areaQuery) ? "Wakefield" : undefined);
+  if ((workRequest && !/\b(?:leeds|york|bradford|huddersfield|manchester)\b/i.test(q)) || swapArea || workFollowUp) {
+    return basic("work", {
+      topic: "food", needs: ["coffee"],
+      area: swapArea || (workFollowUp ? previous.area : mentionedArea || "Wakefield"),
+      dateRange: explicitDay || ((swapArea || workFollowUp) ? previous.dateRange : null),
+      requirements: { residentMode: "work", residentEvening: /evening|tonight|after (?:[5-9]|1[0-2])\b/i.test(q),
+        residentWifiRequired: /\b(?:wi[ -]?fi|internet)\b/i.test(q) || Boolean((swapArea || workFollowUp) && previous.constraints.residentWifiRequired), residentNow: /\b(?:right now|open now)\b/i.test(q) },
+    });
+  }
   const requested =
     (/today|tomorrow|next (saturday|sunday)/i.test(q)
       ? eventWeekWindow(q)?.from
@@ -244,16 +285,6 @@ export function residentDelta(
         "Normanton",
       needs: ["food"],
       requirements: { residentMode: "meal", restaurantSearch: true },
-    });
-  if (
-    /pontefract/i.test(q) &&
-    /laptop|wi-?fi|somewhere to work/i.test(q) &&
-    /caf[eé]|coffee/i.test(q)
-  )
-    return basic("work", {
-      topic: "food",
-      needs: ["coffee"],
-      area: "Pontefract",
     });
   if (
     /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)|what should (?:we|i) do|any ideas|(?:not (?:those|these)\b[\s,.:;!–—-]*)?something (?:different|new))(?:\s*[,.:–—-]?\s*(?:something (?:new|different) (?:to try )?)?(?:this week|tomorrow|this weekend)(?: in the district)?)?(?: please)?[?!. ]*$/i.test(
@@ -484,7 +515,50 @@ export async function residentAnswer(mode: string, s: ConversationState) {
         [k],
       );
     }
-    case "work":
+    case "dam-walk": {
+      const day = s.dateRange?.from;
+      const intro = day ? "For " + dateLabel(day) + ": " : "";
+      const path = link("Newmillerdam Country Park", "newmillerdam");
+      const cafe = link("The Boathouse Newmillerdam", "newmillerdamCafe");
+      const pub = link("The Dam Inn", "newmillerdamPub");
+      return answer(
+        intro + "Start at " + path + " for the 1.5-mile surfaced lakeside walk. The council lists parking at WF2 6QQ (£1 for up to two hours, £2 up to four hours, charges 8am–6pm). Check longer-stay signs. " +
+        "A " + link("visited family review", "newmillerdamWalk") + " describes the lakeside path as suitable for pushchairs and wheelchairs; woodland paths have steps.\n\n" +
+        cafe + " is right by the lake. Its usual hours are 9:30am–4pm daily; walk-ins only. The patio is wheelchair accessible, but the indoor room has steps and the café toilet does not fit a wheelchair. " +
+        (s.constraints.residentEvening ? "Those usual café hours don't extend into the evening. " : "") +
+        "For a pub meal, " + pub + " is near the park entrance and publishes normal food service from noon. Check the venue for holiday hours and current availability before going.",
+        ["newmillerdam", "newmillerdamWalk", "newmillerdamCafe", "newmillerdamPub"],
+      );
+    }
+    case "work": {
+      const day = s.dateRange?.from;
+      const label = day ? dateLabel(day) + ". " : "";
+      if (s.area === "Wakefield") {
+        const weekday = day ? new Date(day + "T12:00:00Z").getUTCDay() : null;
+        const clock = londonTime();
+        const vinyl = (weekday === null || (weekday >= 1 && weekday <= 5)) &&
+          (!s.constraints.residentNow || (clock >= "09:00" && clock < "15:00"));
+        const coffee = (weekday === null || (weekday >= 2 && weekday <= 6)) &&
+          (!s.constraints.residentNow || (clock >= "08:00" && clock < "17:00"));
+        const picks = [];
+        const keys = [];
+        if (!s.constraints.residentEvening && vinyl) {
+          picks.push(link("Vinyl Café North", "vinyl") + " at Tileyard North is my first pick: the " + link("operator’s own guide", "vinylWork") + " specifically suggests laptop mornings. Normal hours Mon–Fri 9am–3pm; an older listing gives 8am, so check before an early visit.");
+          keys.push("vinyl", "vinylWork");
+        }
+        if (!s.constraints.residentEvening && coffee) {
+          picks.push(link("CoffeeWrite", "coffeewrite") + " on Marygate is a city-centre independent. A " + link("visitor review", "coffeewriteReview") + " reports plug sockets and working there. Usual hours Tue–Sat 8am–5pm; a flat white is listed at £3.20.");
+          keys.push("coffeewrite", "coffeewriteReview");
+        }
+        return answer(label + (picks.length
+          ? picks.join("\n\n") + "\n\nWi-Fi and available power sockets or desks aren’t confirmed. Check the café’s current laptop policy and holiday opening before travelling."
+          : "Neither of my checked work-friendly café options fits those usual opening hours. I couldn’t verify an alternative with suitable laptop facilities for that time. Would a weekday daytime visit work?"),
+          keys.length ? keys : ["vinyl", "coffeewrite"]);
+      }
+      if (s.area !== "Pontefract")
+        return answer(label + "I couldn’t verify a café with suitable laptop facilities in " + s.area + ". I can check Wakefield or Pontefract if either would suit you.", []);
+      if (day || s.constraints.residentEvening)
+        return answer(label + "The Broken Bridge in Pontefract offers free Wi-Fi and coffee; check its current opening hours with the operator. Laptop use guidance applies, and I can’t confirm available desks or sockets.", ["broken", "wifi", "laptops"]);
       return answer(
         "For coffee with a laptop in Pontefract, " +
           link("The Broken Bridge", "broken") +
@@ -499,6 +573,7 @@ export async function residentAnswer(mode: string, s: ConversationState) {
           " serves food from 8am Monday to Saturday. I couldn’t verify laptop use there. Ring 01977 702702 first.",
         ["broken", "wifi", "bridgeMenu", "laptops", "crom"],
       );
+    }
     case "pram": {
       const day = s.dateRange?.from,
         hours = day && parkCafe(day);

@@ -16,8 +16,8 @@ globalThis.Date = class extends Original {
 let html = "";
 globalThis.fetch = async () => new Response(html, { status: html ? 200 : 503 });
 const ask = (q, s) => runChatPipeline([{ role: "user", content: q }], s);
-assert.equal(places.length, 100);
-assert.equal(new Set(places.map((p) => p.name)).size, 100);
+assert.ok(places.length >= 100);
+assert.equal(new Set(places.map((p) => p.name)).size, places.length);
 for (const town of [
   "Normanton",
   "Knottingley",

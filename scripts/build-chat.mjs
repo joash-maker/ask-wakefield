@@ -10,10 +10,10 @@ await build({
   platform: "node",
   define: {
     RESIDENT_PLACES: JSON.stringify(
-      readFileSync(root + "docs/residents/core-100.csv", "utf8"),
+      readFileSync(root + "lib/residents/core-100.csv", "utf8"),
     ),
     RESIDENT_SOURCES: JSON.stringify(
-      readFileSync(root + "docs/residents/sources.csv", "utf8"),
+      readFileSync(root + "lib/residents/sources.csv", "utf8"),
     ),
   },
   format: "esm",

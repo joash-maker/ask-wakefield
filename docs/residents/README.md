@@ -43,7 +43,7 @@ On 31 January 2027 judge each mode against 18 greens out of 20. Automated assert
 
 ### Updating evidence
 
-The [100 records](core-100.csv) and [source register](sources.csv) compile into the chat at build time. Keep one physical line per entry and preserve column order. Use the operator or council page. Record the review date only after checking it. Missing evidence is stripped from the runtime. A free car park does not imply free entry. A Wi-Fi service does not establish a laptop policy. The mobile library stops are distinct locations, not permanent branches.
+The [100 records](../../lib/residents/core-100.csv) and [source register](../../lib/residents/sources.csv) compile into the chat at build time. Keep one physical line per entry and preserve column order. Use the operator or council page. Record the review date only after checking it. Missing evidence is stripped from the runtime. A free car park does not imply free entry. A Wi-Fi service does not establish a laptop policy. The mobile library stops are distinct locations, not permanent branches.
 
 Check each register entry on its stated rhythm. These are review intervals, not automated refresh jobs. The health walks, library events and Sun Lane class readers request dated pages at enquiry time. Check the swimming widget separately if sessions are not in the public timetable. Review the operator notices, holiday rules in residentCalendar.ts and residentSources.ts, and each dated fixture before publishing an update. Check cancellations, grounds versus visitor centres and café hours separately. Never project a season into the next year. The current fixture snapshot runs through 5 February for Trinity and 6 February for Tigers. Add confirmed later games before then.
 

@@ -5,14 +5,14 @@ const catalogue =
   typeof RESIDENT_PLACES === "string"
     ? RESIDENT_PLACES
     : readFileSync(
-        new URL("../../docs/residents/core-100.csv", import.meta.url),
+        new URL("../residents/core-100.csv", import.meta.url),
         "utf8",
       );
 const register =
   typeof RESIDENT_SOURCES === "string"
     ? RESIDENT_SOURCES
     : readFileSync(
-        new URL("../../docs/residents/sources.csv", import.meta.url),
+        new URL("../residents/sources.csv", import.meta.url),
         "utf8",
       );
 import { dateLabel } from "../event-week-window.js";

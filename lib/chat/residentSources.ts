@@ -237,21 +237,32 @@ export async function group(toddler: boolean, date: string) {
   );
 }
 export async function tonight(q: string, date: string) {
-  const holiday = date >= "2026-12-24" && date <= "2027-01-01";
-  if (holiday)
+  const swim = /swim/i.test(q), gym = /gym|class/i.test(q);
+  // Date-specific centre hours from the council's 2026/27 holiday table.
+  // Centre opening is not a verified pool session, price or class space.
+  const holidayHours: Record<string, {hours: string; close: string} | null> = {
+    "2026-12-24": {hours: "6:30am to 2pm", close: "14:00"},
+    "2026-12-25": null,
+    "2026-12-26": null,
+    "2026-12-27": {hours: "8:30am to 5:30pm", close: "17:30"},
+    "2026-12-28": {hours: "9am to 4pm", close: "16:00"},
+    "2026-12-29": {hours: "9am to 4pm", close: "16:00"},
+    "2026-12-30": {hours: "9am to 4pm", close: "16:00"},
+    "2026-12-31": {hours: "6:30am to 2pm", close: "14:00"},
+    "2027-01-01": null,
+  };
+  const holiday = Object.hasOwn(holidayHours, date);
+  const hours = holidayHours[date];
+  if (holiday && (!hours || hours.close <= "17:00"))
     return answer(
-      "Sun Lane has no evening opening on " +
-        dateLabel(date) +
-        ". " +
-        (date === "2026-12-30"
-          ? "It closes at 4pm. "
-          : date === "2026-12-31"
-            ? "It closes at 2pm. "
-            : "") +
-        link("Council holiday hours", "xmas0") +
-        ". " +
-        link("Choose another day at Sun Lane", "sport2"),
-      ["xmas0", "sport2"],
+      "Sun Lane has no evening opening on " + dateLabel(date) + ". " +
+        (hours ? "The centre closes at " + hours.hours.split(" to ")[1] + " (published centre hours " + hours.hours + "). " : "It is closed all day. ") +
+        link("Council holiday hours", "xmas0") + ". " +
+        (hours ? "If daytime suits you, check the session timetable; centre hours don’t guarantee a pool session or class. " : "Try a different day. ") +
+        (swim ? link("Pool timetable, select Sun Lane", "swim") + ". " : "") +
+        link(gym ? "Classes and booking at Sun Lane" : "Choose another day at Sun Lane", "sport2") +
+        ". Would another evening suit you?",
+      swim ? ["xmas0", "sport2", "swim"] : ["xmas0", "sport2"],
     );
   const html = await page("sport2");
   let days: any = [];
@@ -262,8 +273,6 @@ export async function tonight(q: string, date: string) {
     ? days.find((d) => d?.Date?.slice?.(0, 10) === date)?.Evening
     : null;
   const options: string[] = [];
-  const swim = /swim/i.test(q),
-    gym = /gym|class/i.test(q);
   for (const r of Array.isArray(rows) ? rows : []) {
     const ms = Date.parse(r?.StartUtc),
       clock = Number.isFinite(ms) ? londonTime(ms) : "";
@@ -271,6 +280,7 @@ export async function tonight(q: string, date: string) {
       !clock ||
       ms <= Date.now() ||
       clock < "17:00" ||
+      (holiday && hours && clock >= hours.close) ||
       new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(
         ms,
       ) !== date ||
@@ -292,10 +302,11 @@ export async function tonight(q: string, date: string) {
       (options.length
         ? [...new Set(options)].sort().slice(0, 4).join(", ") +
           ". Check spaces and price before travelling."
-        : "I couldn’t confirm a remaining session tonight.") +
+        : "I couldn’t confirm a session for that evening.") +
+      (holiday && hours ? " The centre closes at " + hours.hours.split(" to ")[1] + ". " + link("Council holiday hours", "xmas0") + "." : "") +
       " " +
       link("Classes and booking", "sport2") +
       (swim ? " " + link("Pool timetable, select Sun Lane", "swim") : ""),
-    swim ? ["sport2", "swim"] : ["sport2"],
+    [...(swim ? ["sport2", "swim"] : ["sport2"]), ...(holiday && hours ? ["xmas0"] : [])],
   );
 }

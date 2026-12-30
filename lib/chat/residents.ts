@@ -225,6 +225,27 @@ export function residentDelta(
         residentWifiRequired: /\b(?:wi[ -]?fi|internet)\b/i.test(q) || Boolean((swapArea || workFollowUp) && previous.constraints.residentWifiRequired), residentNow: /\b(?:right now|open now)\b/i.test(q) },
     });
   }
+  // Preserve the activity and venue when a visitor accepts the leisure
+  // route's invitation to choose another evening. Carry explicit flags
+  // rather than treating a bare date refinement as a new venue search.
+  const leisureDate = explicitDay?.kind === "day" ? explicitDay : null;
+  const leisureFollowUp = priorMode === "leisure" && previous.topic === "guide" &&
+    dateFollowUp.test(q) && !/morning|afternoon/i.test(q) && leisureDate;
+  const leisureRequest = /tonight|evening/i.test(q) && leisureDate &&
+    /swim|gym class/i.test(q) && /wakefield|sun lane/i.test(q) &&
+    !/kids|child|beginner|free|after|before|under|£|pontefract|castleford|ossett|horbury|normanton/i.test(q);
+  if (leisureRequest || leisureFollowUp) {
+    const swim = leisureFollowUp
+      ? previous.constraints.residentLeisureSwim ?? /swim/i.test(previous.question)
+      : /swim/i.test(q);
+    const gym = leisureFollowUp
+      ? previous.constraints.residentLeisureGym ?? /gym|class/i.test(previous.question)
+      : /gym|class/i.test(q);
+    return basic("leisure", {
+      area: "Wakefield", dateRange: leisureDate,
+      requirements: { residentMode: "leisure", residentLeisureSwim: swim, residentLeisureGym: gym },
+    });
+  }
   const requested =
     (/today|tomorrow|next (saturday|sunday)/i.test(q)
       ? eventWeekWindow(q)?.from
@@ -263,13 +284,6 @@ export function residentDelta(
   if (area) return basic("tots", { area });
   if (/horbury/i.test(q) && /walk(?:ing)? (group|club)|health walk/i.test(q))
     return basic("walk");
-  if (
-    /tonight/i.test(q) &&
-    /swim|gym class/i.test(q) &&
-    /wakefield|sun lane/i.test(q) &&
-    !/kids|child|beginner|free|after|before|under|£|pontefract/i.test(q)
-  )
-    return basic("leisure");
   if (
     /\bsunday (?:lunch|roast|dinner)\b/i.test(q) &&
     (/normanton|whitwood|castleford|horbury|ossett/i.test(q) ||
@@ -490,8 +504,10 @@ export async function residentAnswer(mode: string, s: ConversationState) {
         ["groups1"],
       );
     }
-    case "leisure":
-      return tonight(q, today);
+    case "leisure": {
+      const activity = [s.constraints.residentLeisureSwim ? "swimming" : "", s.constraints.residentLeisureGym ? "gym class" : ""].filter(Boolean).join(" ");
+      return tonight(activity || q, s.dateRange?.from || today);
+    }
     case "ideas":
       return freshIdeas(s);
     case "meal": {

@@ -1,3 +1,4 @@
+import { essentialDelta } from "./essentialServices.ts";
 import { namedMenuPlan } from "./namedMenu.ts";
 import { shortBookingRequest } from "./bookingPolicy.ts";
 import { applyVenueScope } from "./venueScope.ts";
@@ -22,6 +23,8 @@ export async function planTurn(
 ): Promise<TurnPlan> {
   if (/\b(?:kill myself|end my life|going to hurt myself|thinking (?:of|about) (?:harming|hurting) myself|feeling suicidal)\b/i.test(question))
     return {route:"urgent", delta:{question,operation:"clarify"}, state:previous};
+  const essential = essentialDelta(question.trim(), previous);
+  if (essential) return {route:"local", delta:essential, state:mergeConversationState(previous,essential)};
   // The verified reference response does not replace the visitor’s event or
   // food search. A brief civic question can be an aside in the same chat.
   if (trustAnswer(question.trim(),previous))

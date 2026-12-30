@@ -1,3 +1,4 @@
+import { essentialDelta } from "./essentialServices.ts";
 import {residentDelta} from "./residents.ts";
 import { visitDelta } from "./visitIdeas.ts";
 import { activityTopic } from "../events/activity-search.js";
@@ -57,6 +58,7 @@ export async function extractIntentAndDelta(
   const q = question.trim().replace(/\bwhare\b/gi,"where"),
     n = norm(q),
     cal = londonCalendar();
+  const essential = essentialDelta(q, previous); if (essential) return essential;
   const resident = residentDelta(q,previous); if(resident)return resident;
   const visit = visitDelta(q, previous);
   if (visit) return visit;

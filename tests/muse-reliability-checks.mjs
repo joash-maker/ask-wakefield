@@ -78,8 +78,9 @@ const cases=[
  [["Bins","When are my bins collected?","What day is bin collection?","When do I put the bin out?"],/\/bincollections\)/],
  [["My bin wasn’t collected","My bins have not been emptied","Missed bin","They didn’t collect my bin"],/\/report-a-missed-bin-collection\)/],
  [["Road closures today","Any roadworks in Pontefract?","Is Leeds Road closed today?","Streetworks tomorrow"],/can’t confirm live road closures[\s\S]*roadworks-closures-and-highway-licensing/],
+ [["How do I report a pothole?"],/potholes-and-damaged-pavements[\s\S]*0345 8 506 506/],
  [[
-   "Pay Council Tax","Can you check my council tax bill?","Where do I get a parking permit?","How do I report a pothole?",
+   "Pay Council Tax","Can you check my council tax bill?","Where do I get a parking permit?",
    "How do I apply for planning permission?","Contact Wakefield Council","Council services","Where can I find Wakefield Council services?","Help me with a Wakefield local service such as bins, parking, transport, council tax, roads, libraries or finding an official source."],
   /visit \[Wakefield Council\]\(https:\/\/www\.wakefield\.gov\.uk\/\)\.$/],
  [["What about Leeds?","What’s on in Leeds tonight?","In Bradford","Huddersfield"],/outside that area/],

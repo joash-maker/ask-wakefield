@@ -1,3 +1,4 @@
+import { essentialAnswer } from "./essentialServices.ts";
 import {residentAnswer} from "./residents.ts";
 import { identityText } from "./entityIdentity.ts";
 import { activityMatch, christmasMarketMatch, generalMarketMatch, reviewedActivityCards } from "../events/activity-search.js";
@@ -1884,6 +1885,7 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (typeof delta.requirements?.essentialMode === "string") return guidance(essentialAnswer(delta.requirements.essentialMode,state),"essential-services-v1")!;
   if (typeof delta.requirements?.residentMode==="string") return guidance(await residentAnswer(delta.requirements.residentMode,state),"district-resident-v2")!;
   if (delta.requirements?.unverifiedVenueLabel) return guidance({
     reply:"I couldn’t verify a listing for “"+delta.requirements.unverifiedVenueLabel+"” in the Wakefield district. If you know the street or have the venue’s own page, that can help identify it.",

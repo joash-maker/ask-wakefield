@@ -4,7 +4,7 @@ import {load} from 'cheerio';
 import {runChatPipeline} from '../lib/chat/runtime.js';
 import {default as handler} from '../api/chat.js';
 const page=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const greeting="Ey up! I'm Ask Wakefield. Fancy a day out, a good coffee or something new to try? Tell me where in the district you're looking.";
+const greeting="Ey up! I'm Ask Wakefield. I help people who live in the district — days out, food, clubs, sport and everyday local questions. Whereabouts are you?";
 const $=load(page);
 assert.equal($('#welcomeMsg').text(),greeting);
 assert.equal($('.welcome-row img').attr('alt'),'');

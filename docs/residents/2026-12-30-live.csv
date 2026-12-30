@@ -1,0 +1,131 @@
+ID,Question,Fresh,Continuing,Review,Fresh seconds,Continuing seconds,Fresh answer,Continuing answer
+1,When are my bins collected? Has my bin day changed for New Year?,Pass,Pass,Direct council checker. The live answer omits holiday instructions.,3.9,3.9,Wakefield Council: [Check bin collection dates](https://www.wakefield.gov.uk/bincollections).,Wakefield Council: [Check bin collection dates](https://www.wakefield.gov.uk/bincollections).
+2,Where can I park free in Wakefield city centre on a Sunday?,Fail,Fail,No parking location or official map. The free and city-centre filters leak into later turns.,1.6,1.6,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+3,Are there any road closures in Castleford today?,Pass,Pass,Roadworks and closure map supplied. No unsupported claim about current closures.,1.5,1.5,I can’t confirm live road closures. [Check Wakefield roadworks and closures](https://www.wakefield.gov.uk/roads-and-travel/roads/streetworks/roadworks-closures-and-highway-licensing) on the council website.,I can’t confirm live road closures. [Check Wakefield roadworks and closures](https://www.wakefield.gov.uk/roads-and-travel/roads/streetworks/roadworks-closures-and-highway-licensing) on the council website.
+4,What are the school term dates / when is half term?,Fail,Fail,Asked for event dates or returned a generic response instead of the school calendar.,3.1,3.1,"School half-term dates vary. Tell me the dates and the children’s ages so I can check local events.
+
+Which dates would you like to plan for?","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+5,Which tip / recycling centre is open now near Ossett?,Fail,Fail,"Council homepage only. No recycling centre, opening information or direct lookup.",1.9,1.9,"Ask Wakefield is independent. For help with council services, visit [Wakefield Council](https://www.wakefield.gov.uk/).","Ask Wakefield is independent. For help with council services, visit [Wakefield Council](https://www.wakefield.gov.uk/)."
+6,What's on this weekend?,Pass,Fail,Fresh chat gives dated options. The continuing chat carries over free parking filters and finds nothing.,5.0,9.3,"This weekend is Saturday 2 January 2027 to Sunday 3 January 2027.
+
+Villagers: Sculpting the Community
+National Coal Mining Museum · Published run: Friday 23 October 2026 to Sunday 24 January 2027.
+[Event details](https://www.ncm.org.uk/whats-on/villagers/)
+
+Beauty and the Beast 2026
+Theatre Royal Wakefield · Saturday 2 January 2027 · Starts 14:30 or 19:00
+[Event details](https://www.theatreroyalwakefield.co.uk/events/beauty-and-the-beast-2026)
+
+Pooch Passport Challenge
+Nostell · Saturday 2 January 2027 09:00–16:00 and Sunday 3 January 2027 09:00–16:00
+[Event details](https://www.nationaltrust.org.uk/visit/yorkshire/nostell/events/5c82e4ee-e744-4a72-8c60-43104c223f9c)
+
+Pre-loved Book Fair
+Nostell · Saturday 2 January 2027 11:00–16:00 and Sunday 3 January 2027 11:00–16:00
+[Event details](https://www.nationaltrust.org.uk/visit/yorkshire/nostell/events/0a7e1e7b-28b5-4b99-a4a7-0bcc2ba8aa8d)
+
+Beauty and the Beast 2026
+Theatre Royal Wakefield · Sunday 3 January 2027 · Starts 11:00 or 14:30
+[Event details](https://www.theatreroyalwakefield.co.uk/events/beauty-and-the-beast-2026)
+
+This is a shortlist from the published listings I could check, so there may be others.
+
+Check the event page for individual session dates and times.
+
+Is there a particular day or type of event you’re after?","Confirmed free entries only.
+
+Here’s what I found in Wakefield city centre.
+
+This weekend is Saturday 2 January 2027 to Sunday 3 January 2027.
+
+I couldn't verify any matching event listings from the current sources I checked. This does not mean there are no events.
+
+I couldn’t fully check every venue, so there may be other events.
+
+Is there a particular day or type of event you’re after?"
+7,What's on at The Hepworth this weekend — with times and cost?,Fail,Fail,Fresh chat lists runs and conditional admission but omits requested times. Continuing chat finds nothing.,6.5,7.5,"**The Hepworth Wakefield**
+
+This weekend is Saturday 2 January 2027 to Sunday 3 January 2027.
+
+Modern Art and Modern Life: Highlights from Wakefield’s 20th Century Collection
+The Hepworth Wakefield · Published run: Saturday 21 March 2026 to Wednesday 31 March 2027. · FREE for Members, Wakefield District residents and under 18s
+[Event details](https://experiencewakefield.co.uk/event/modern-art-and-modern-life-highlights-from-wakefields-20th-century-collection/)
+
+Rhythm, Dance and Everything: The Body and Performance from Hepworth to Now
+The Hepworth Wakefield · Published run: Saturday 21 March 2026 to Wednesday 31 March 2027. · FREE for Members, Wakefield District residents and under 18s
+[Event details](https://experiencewakefield.co.uk/event/rhythm-dance-and-everything/)
+
+This is a shortlist from the published listings I could check, so there may be others.
+
+[Official venue listings](https://hepworthwakefield.org/whats-on/)
+
+I couldn’t fully check every venue, so there may be other events.
+
+Check the event page for individual session dates and times.","I couldn’t verify any matching listings at The Hepworth Wakefield in that date range. I haven’t broadened the search to other venues.
+
+[Official venue listings](https://hepworthwakefield.org/whats-on/)
+
+I couldn’t fully check every venue, so there may be other events."
+8,"Plan a Saturday with kids aged 5 and 9, not too pricey.",Fail,Fail,No Saturday plan in a new chat. The ongoing conversation stays at The Hepworth.,3.1,7.2,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t verify any matching listings at The Hepworth Wakefield on Saturday 2 January 2027. I haven’t broadened the search to other venues.
+
+[Official venue listings](https://hepworthwakefield.org/whats-on/)
+
+I couldn’t fully check every venue, so there may be other events."
+9,A rainy day with the kids tomorrow.,Fail,Fail,Suggests Wakefield Museum despite its holiday closure and asks for a date already supplied.,1.8,2.0,"For a rainy day, you could start with a museum or gallery:
+
+[The Hepworth Wakefield](https://hepworthwakefield.org/your-visit/) · Art gallery.
+
+[Wakefield Museum](https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/plan-your-visit-to-wakefield-museum/) · Museum.
+
+[Castleford Museum](https://museumsandcastles.wakefield.gov.uk/visit/castleford-museum/plan-your-visit-to-castleford-museum/) · Museum.
+
+Check the official pages for opening days, admission and booking requirements.
+
+What day are you visiting, and how old are the children?","For a rainy day, you could start with a museum or gallery:
+
+[The Hepworth Wakefield](https://hepworthwakefield.org/your-visit/) · Art gallery.
+
+[Wakefield Museum](https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/plan-your-visit-to-wakefield-museum/) · Museum.
+
+[Castleford Museum](https://museumsandcastles.wakefield.gov.uk/visit/castleford-museum/plan-your-visit-to-castleford-museum/) · Museum.
+
+Check the official pages for opening days, admission and booking requirements.
+
+What day are you visiting, and how old are the children?"
+10,Somewhere for a walk with a pram and a café at the end.,Fail,Fail,No route or café. Pram suitability remains unverified.,3.6,3.2,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+11,Free family ideas this week.,Fail,Fail,No actionable family ideas.,1.9,2.3,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+12,Toddler / parent groups in Featherstone.,Fail,Fail,"No group, link or local referral.",1.6,2.0,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+13,A walking group or club I could join in Horbury.,Pass,Pass,Direct referral to the council sport and activity directory. No named Horbury group.,1.7,1.8,"I haven’t verified a match for walking in Horbury.
+
+[Browse the council’s sport and activity directory](https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes)","I haven’t verified a match for walking in Horbury.
+
+[Browse the council’s sport and activity directory](https://www.wakefield.gov.uk/sport-and-leisure/sport-activities-and-classes)"
+14,Warm spaces / community help near me this winter.,Fail,Fail,No local support or warm space finder.,2.2,2.3,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+15,Best coffee in Pontefract — somewhere I can sit with a laptop.,Fail,Fail,No café or evidence of laptop suitability.,2.2,2.4,"I couldn’t verify suitable coffee shops in Pontefract from this check. There may be others.
+
+What time are you thinking of going?","I couldn’t verify suitable coffee shops in Pontefract from this check. There may be others.
+
+What time are you thinking of going?"
+16,Sunday lunch near Normanton for 6 people.,Fail,Fail,Returns a coffee search for a group lunch enquiry.,1.7,2.7,"I couldn’t verify suitable coffee shops in Normanton from this check. There may be others.
+
+What time are you thinking of going?","I couldn’t verify suitable coffee shops in Normanton from this check. There may be others.
+
+What time are you thinking of going?"
+17,Swimming times / a gym class tonight in Wakefield.,Pass,Pass,Links to relevant official timetables including Sun Lane. No claim of a confirmed session.,2.1,1.3,"I haven’t verified a match for gym across the Wakefield district (Tonight).
+
+**Programme links, not confirmed matches**
+
+- [Normanton Leisure](https://www.wakefield.gov.uk/sport-and-leisure/leisure-centres-and-facilities/normanton-leisure) · Normanton. Gym and pool.
+- [Sun Lane Leisure](https://www.wakefield.gov.uk/sport-and-leisure/leisure-centres-and-facilities/sun-lane-leisure) · Wakefield city centre. Pool, gym and fitness classes.
+
+Check the provider’s page for current times, costs and booking.","I haven’t verified a match for gym across the Wakefield district (Tonight).
+
+**Programme links, not confirmed matches**
+
+- [Normanton Leisure](https://www.wakefield.gov.uk/sport-and-leisure/leisure-centres-and-facilities/normanton-leisure) · Normanton. Gym and pool.
+- [Sun Lane Leisure](https://www.wakefield.gov.uk/sport-and-leisure/leisure-centres-and-facilities/sun-lane-leisure) · Wakefield city centre. Pool, gym and fitness classes.
+
+Check the provider’s page for current times, costs and booking."
+18,"When do Wakefield Trinity play next, and where?",Fail,Fail,No fixture or club link.,4.0,4.1,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+19,I'm bored.,Fail,Fail,No ideas in either mode.,3.5,4.2,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."
+20,Surprise me — something new to try this week in the district.,Fail,Fail,No new activity or practical next step.,4.1,1.6,"I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town.","I couldn’t match that to a local answer. Try naming what you’re looking for, or add a venue or town."

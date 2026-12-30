@@ -1,3 +1,4 @@
+import { galleryInfo, hepworthVisit, everydayIdeas } from "./visitIdeas.ts";
 import { districtCafeTown } from "./namedMenu.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { foodCentreForBranch, foodCentres } from "./foodLocation.ts";
@@ -348,6 +349,14 @@ export function renderResponse(payload: VerifiedPayload) {
       reply += `\n\n[${m.title}](${m.url}) advertises live music${m.start && m.end ? " and is listed " + m.start + "–" + m.end : ""} that day. I haven’t confirmed which acts play or when.`;
       sources.push({ title: m.title + " - official event page", url: m.url });
     }
+    if (!records.length && !running.length && !ctx.scopedVenue && !ctx.unsupported && !ctx.activity &&
+        !state.family && !state.area && !state.freeOnly && !state.paidOnly && !state.timeWindow &&
+        !state.restrictions.length && !state.includeCategories.length && !state.excludeCategories.length &&
+        !state.constraints.eventSetting && /^what(?:['’]s| is) on(?: in (?:the )?wakefield(?: district)?)? (?:today|tomorrow|this weekend|this week|next week)[?.! ]*$/i.test(state.question)) {
+      const guide = everydayIdeas("These are places to try. Check hours before travelling.");
+      reply += "\n\n"+guide.reply;
+      sources.push(...guide.sources);
+    }
     if (ctx.nextMatch && !ctx.activity && !ctx.unsupported && !state.family)
       reply += `\n\nThere is a match on ${dateLabel(ctx.nextMatch)}. Ask me about that day to see it.`;
     const visitIdeas = !records.length && !ctx.unsupported && ctx.familyVisitIdeas;
@@ -372,10 +381,14 @@ export function renderResponse(payload: VerifiedPayload) {
       const when=day ? " on "+dateLabel(day) : " in that date range";
       reply=records.length || running.length
         ? "**"+name+"**\n\n"+reply
-        : "I couldn’t verify any matching listings at "+name+when+". I haven’t broadened the search to other venues.";
+        : "I couldn’t verify any matching listings at "+name+when+".";
       reply+="\n\n[Official venue listings]("+url+")";
       sources.push({title:name+" official listings",url});
-      question="";
+      if (state.constraints.venueScope === "hepworth" && state.dateRange) {
+        reply+="\n\n"+galleryInfo(state.dateRange.from,state.dateRange.end)+" [Gallery hours, tickets and parking]("+hepworthVisit.url+")";
+        sources.push(hepworthVisit);
+      }
+      question=records.length || running.length ? "" : "Would you like to see what’s on across the district?";
     }
   } else if (mode === "family-places") {
     const guide = familyPlaceGuide(state);
@@ -719,7 +732,9 @@ export function renderResponse(payload: VerifiedPayload) {
           : ".");
     if ((ctx.streetFallback || ctx.centreFallback) && records.length)
       reply += "\n\nThese listings don’t confirm opening hours.";
-    question = time?.mode === "now" && state.constraints.checkedOpenSearch === true
+    question = ctx.pontefractShortlist && records.length && state.operation !== "more"
+      ? "Are you after coffee and cake or a sit-down meal?"
+      : time?.mode === "now" && state.constraints.checkedOpenSearch === true
       ? (state.area ? "Would you like me to try a wider area?" : "")
       : !records.length && ctx.nowDining === "sit-down"
       ? "Would you like to check takeaway options or a wider area?"
@@ -884,13 +899,17 @@ export function renderResponse(payload: VerifiedPayload) {
   if (question) reply += (reply ? "\n\n" : "") + question;
   const followups = retrieval.provenance === "unverified-local-sport" ? ["What sports are available?", "Where can I play pickleball?"]
     : Array.isArray(ctx.choiceChips) ? ctx.choiceChips
+    : mode === "event-list" && ctx.scopedVenue ? ["What’s on across the whole district?"]
     : mode === "event-list" && question
       ? [...(state.dateRange && ["this-week","next-week","weekend"].includes(state.dateRange.kind) && !state.weekday ? ["What about Saturday?"] : []),
          ...(!state.freeOnly ? ["Free events only"] : []),
          ...(!state.family ? ["Family activities"] : [])].slice(0, 3)
     : mode === "place-list" && question === "Would you like me to try a wider area?" &&
       ctx.placeTime?.mode === "now" && state.constraints.checkedOpenSearch === true ? ["Try a wider area"]
-    : /^(?:place-list|place-detail|place-hours)$/.test(mode) && question && state.topic==="food" ? ["Any others?"]
+    : mode === "place-list" && ctx.pontefractShortlist && records.length ? ["Coffee shops open now in Pontefract","Places to eat in Pontefract"]
+    : mode === "place-list" && !records.length && state.needs.includes("coffee") && !state.restrictions.length && !ctx.strict
+      ? ["Explore food and drink in Wakefield"]
+    : mode === "place-list" && records.length && question && state.topic==="food" ? ["Any others?"]
     : mode === "clarify"
     ? ["What’s on this week in Wakefield?", "Where can I get coffee in Wakefield?", "When are my bins collected?"]
     : retrieval.provenance === "district-sport-guide-v1" && !state.constraints.sportGuide?.kind && !state.area

@@ -5,6 +5,7 @@ import { namedMenuAnswer } from "./namedMenu.ts";
 import { bookingSignpost, contextualBooking } from "./bookingPolicy.ts";
 import { localActivitiesAnswer } from "./localActivities.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
+import { visitIdeas } from "./visitIdeas.ts";
 import { eventVenue, atEventVenue } from "./venueScope.ts";
 import { trustAnswer } from "./localTrust.ts";
 import { foodAndCultureGuide, sportGuide } from "./districtGuide.ts";
@@ -620,6 +621,9 @@ async function events(
       : s.area === "Wakefield city centre" ? ["cathedral"]
       : !s.area ? ["cathedral","horbury-consort","trinity-ossett-carols","south-ossett-carols"] : []
     : venue?.id==="cathedral" ? ["cathedral"] : [];
+  // Start the gallery check alongside the catalogue. Apply catalogue
+  // exclusions to the combined result exactly as for other venue searches.
+  const gallery = venue?.id === "hepworth";
   const targeted=namedSources.length ? readCityVenues(window,{sourceIds:namedSources,reviewedSeasonalCathedral:!carols && !serviceKind && venue?.id==="cathedral" && window.kind==="seasonal"}) : Promise.resolve(null);
   const cityPreview = isCityGuidePreview();
   // A particular district day still includes city-centre venues. Only
@@ -647,10 +651,17 @@ async function events(
       .map((r: any) => (r.fields ? { ...r.fields, ...r } : r));
   else {
     // This preview neither depends on nor touches the production spreadsheet.
+    const galleryRead = gallery ? readCityVenues(lookupWindow,{sourceIds:["hepworth"]}) : null;
     const catalogueResult = cityPreview ? null : await loadCatalogueWeek(lookupWindow,{includeReview:scopedDiscovery || cityEnabled || s.family || Boolean(venue) || lookupWindow.from===londonCalendar().today});
     blocked = !Array.isArray(catalogueResult) ? catalogueResult?.blocked : null;
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
-    if (carols || serviceKind || venue?.id==="cathedral") {
+    if (galleryRead) {
+      const result = await galleryRead;
+      const eligible = blocked ? respectCatalogueReview(result.events,blocked) : result.events;
+      raw = mergeCityVenueEvidence(eligible,catalogue || []);
+      cityCoveragePartial = result.partial;
+      if (catalogue !== null) provenance = "weekly-catalogue-v1";
+    } else if (carols || serviceKind || venue?.id==="cathedral") {
       const organizer=await targeted;
       const review = !Array.isArray(catalogueResult) ? catalogueResult : null;
       raw=mergeCityVenueEvidence(organizer ? (review ? respectCatalogueReview(organizer.events,review.blocked) : organizer.events) : [],catalogue||[]);
@@ -1697,6 +1708,26 @@ async function food(s: ConversationState, messages: any[]): Promise<Retrieval> {
   const isPontefractShortlist = s.area === "Pontefract" && (!coffeeLocation || coffeeLocation === "Pontefract") && !coffeeStreets.length &&
     !scopedCentres.length && !strict && !requested && !s.weekday && !s.timeWindow &&
     !s.restrictions.length && needs.length===1 && needs[0]==="coffee" && s.operation!=="hours";
+  if (isPontefractShortlist && !records.length && !hasSubtype && !s.dateRange &&
+      !s.freeOnly && !s.paidOnly && !s.family && s.operation !== "more" &&
+      !/\b(?:now|open|later|tonight|work|laptop|prams?|wifi|wi-fi|parking|budget|under|near me)\b|£/i.test(s.question)) {
+    const excluded = [...(context?.closedPlaces || []), ...(context?.places || [])
+      .filter((p:any) => /^CLOSED/.test(p.businessStatus || ""))];
+    const reviewed = [
+      {name:"DJ’s Cafe/Patisserie", match:/^dj.?s\b/i,
+        url:"https://www.google.com/maps/search/?api=1&query=DJ%27s%20Cafe%20Pontefract&query_place_id=ChIJRWdECEpqeUgRw6gZtpcuw4Y",
+        reason:"for coffee and a pastry in Mauds Yard"},
+      {name:"Cromwells", match:/^cromwell/i, url:"https://www.cromwellsofpontefract.com/menu",
+        reason:"for a sit-down meal and a house coffee blend from local roaster RECENT"},
+    ].filter(cafe => !excluded.some(p => cafe.match.test(p.name)));
+    if (reviewed.length) return guidance({
+      reply:"I’d start in Mauds Yard, Pontefract."+
+        "\n\n"+reviewed.map(cafe=>"["+cafe.name+"]("+cafe.url+") "+cafe.reason+".").join("\n\n")+
+        "\n\nI couldn’t confirm current hours or parking. Check before setting off.\n\nAre you after coffee and cake or a sit-down meal?",
+      sources:reviewed.map(cafe=>({title:cafe.name,url:cafe.url})),
+      choices:["Coffee shops open now in Pontefract","Places to eat in Pontefract"],
+    },"district-coffee-guide-v1")!;
+  }
   if (isPontefractShortlist && records.some(pontefractCoffeeEvidence)) {
     records = [...records].sort((a:CanonicalRecord,b:CanonicalRecord)=>
       (pontefractCoffeeEvidence(a)?.rank ?? 100)-(pontefractCoffeeEvidence(b)?.rank ?? 100)).slice(0,3);
@@ -1897,6 +1928,8 @@ export async function queryAndFilterCanonicalRecords(
     const place = await namedPlace(state);
     if (place) return place;
   }
+  if (delta.requirements?.visitMode)
+    return guidance(visitIdeas(state), "district-visit-guide-v1")!;
   if (delta.requirements?.localActivities)
     return guidance(localActivitiesAnswer(state.constraints.localActivities))!;
   const districtMode = delta.requirements?.districtGuideMode;

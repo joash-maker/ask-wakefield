@@ -60,6 +60,13 @@ Keep these outside the 20-question scores. After both runs, use a fresh conversa
 | Q14 | Wakefield | Named city facilities, practical hours, current holiday exception, no repeated town question |
 | Q14 | Pontefract | Local details, no Wakefield city-centre carry-over |
 | Q10 | Tomorrow | Same accessible walk requirement, date checked before a café is recommended |
+| Q14 | Horbury | Use the library’s shorter hours |
+| Q14 | Knottingley | Identify Ferrybridge as a different place and flag unknown session times |
+| Q10 | Saturday | Keep the walk and check the café for that date |
+| Q12 | What about Knottingley instead? | Switch towns and keep the toddler group request |
+| Q19 | Not those — something different | Type the rejection and compare the new venues with the previous suggestions |
+
+Report context handling and usefulness separately. A correct topic with no session time can still be partial. The original PR #21 follow-up run covered four town answers and Tomorrow. Muse tested a different set and found two dead ends in five, with two greens and one partial. The two runs agreed on 17 green, 3 partial and 0 red per benchmark mode.
 
 Also try short replies to other clarifications. Record any dead ends separately. Run `node tests/invited-followups.mjs` after building the runtime to check the dated examples.
 

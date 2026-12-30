@@ -9,7 +9,7 @@ const community: Record<string, string> = {
     "Next Generation at Lightwaves and St Catherine’s Church Centre in Belle Vue",
   Pontefract: "St Mary’s Community Project in Chequerfield",
   Castleford: "Castleford Heritage Trust at Queens Mill",
-  Knottingley: "Ferrybridge Community Centre",
+
   "South Elmsall": "Westfield Centre",
   Fitzwilliam: "Red Roof Centre",
   Kinsley: "Red Roof Centre",
@@ -20,6 +20,7 @@ const towns = [
   ...new Set([
     ...libraries.map((p) => p.town),
     ...Object.keys(community),
+    "Knottingley",
     "South Kirkby",
     "Moorthorpe",
   ]),
@@ -49,9 +50,10 @@ export function warmAnswer(q: string, pending: boolean) {
   ];
   let reply = "";
   if (winter) {
-    reply =
-      "Wakefield district libraries offer free warm spaces from 10am to 3pm during opening hours until 31 March 2027. Shorter library hours apply where relevant. ";
-    if (holiday) {
+    if (!town)
+      reply =
+        "Wakefield district libraries offer free warm spaces from 10am to 3pm during opening hours until 31 March 2027. Shorter library hours apply where relevant. ";
+    if (holiday && (!town || libraries.some((p) => p.town === town))) {
       reply +=
         "The [holiday timetable](" +
         urls.xmas0 +
@@ -87,7 +89,7 @@ export function warmAnswer(q: string, pending: boolean) {
         (town === "Wakefield"
           ? " at Wakefield One, Burton Street (01924 305 376)"
           : "") +
-        ". Outside holidays the usual warm space hours are " +
+        ". Free warm space through 31 March 2027. Outside holidays the usual hours are " +
         (town === "Wakefield"
           ? "10am to 3pm Monday to Saturday"
           : schedule.join(", ")) +
@@ -95,14 +97,14 @@ export function warmAnswer(q: string, pending: boolean) {
       sources.push({ title: library.name, url: library.url });
     }
     const option = community[town || "Wakefield"];
-    if (option)
+    if (option && !(pending && town === "Wakefield"))
       reply +=
         "\n\nThe [council programme](" +
         urls.warm +
         ") includes " +
         option +
         ". I haven’t confirmed today’s sessions. ";
-    if (!town || town === "Wakefield") {
+    if (!town || (town === "Wakefield" && !pending)) {
       reply +=
         "St Catherine’s normally runs a [free Friday warm space](" +
         urls.stCath +
@@ -116,7 +118,12 @@ export function warmAnswer(q: string, pending: boolean) {
         { title: "St Catherine’s contact", url: urls.stContact },
       );
     }
-    if (town && !library && !option)
+    if (town === "Knottingley") {
+      reply +=
+        "I couldn’t confirm a warm space in Knottingley itself. The [council programme](" +
+        urls.warm +
+        ") lists Ferrybridge Community Centre in nearby Ferrybridge. I couldn’t verify its session times. ";
+    } else if (town && !library && !option)
       reply += "I couldn’t confirm a named warm space in " + town + ". ";
   }
   reply +=

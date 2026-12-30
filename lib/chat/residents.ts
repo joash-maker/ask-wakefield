@@ -13,6 +13,26 @@ import {
 } from "./residentCalendar.ts";
 import { fixture, group, recycling, tonight } from "./residentSources.ts";
 
+// Only a short location reply can inherit a search. Do not drop extra requirements.
+const areas = [...new Set(places.map((p) => p.town))];
+function toddlerArea(q: string, previous: ConversationState) {
+  const swap = q
+    .trim()
+    .match(
+      /^(?:(?:what|how) about |(?:and |try )?(?:in |near )?)([a-z ]+?)(?: instead)?[?.! ]*$/i,
+    );
+  if (previous.constraints.residentMode === "tots" && swap) {
+    const area = areas.find((t) => t.toLowerCase() === swap[1].toLowerCase());
+    if (area) return area;
+  }
+  if (/toddler|parent group|baby group/i.test(q)) {
+    return ["Featherstone", "Knottingley"].find((t) =>
+      new RegExp("\\b" + t + "\\b", "i").test(
+        q.replace(/wakefield district/gi, ""),
+      ),
+    );
+  }
+}
 const pool = [
   [
     "parks6",
@@ -198,8 +218,8 @@ export function residentDelta(
     !/home|away|women|academy|reserves|league/i.test(q)
   )
     return basic("fixtures");
-  if (/featherstone/i.test(q) && /toddler|parent group|baby group/i.test(q))
-    return basic("tots");
+  const area = toddlerArea(q, previous);
+  if (area) return basic("tots", { area });
   if (/horbury/i.test(q) && /walk(?:ing)? (group|club)|health walk/i.test(q))
     return basic("walk");
   if (
@@ -236,7 +256,7 @@ export function residentDelta(
       area: "Pontefract",
     });
   if (
-    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)|what should (?:we|i) do|any ideas|(?:not those[,.]? )?something (?:different|new))(?:\s*[,.:–—-]?\s*(?:something (?:new|different) (?:to try )?)?(?:this week|tomorrow|this weekend)(?: in the district)?)?(?: please)?[?!. ]*$/i.test(
+    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)|what should (?:we|i) do|any ideas|(?:not (?:those|these)\b[\s,.:;!–—-]*)?something (?:different|new))(?:\s*[,.:–—-]?\s*(?:something (?:new|different) (?:to try )?)?(?:this week|tomorrow|this weekend)(?: in the district)?)?(?: please)?[?!. ]*$/i.test(
       q,
     )
   )
@@ -249,7 +269,11 @@ export function residentDelta(
             end: cal.sunday,
             today: cal.today,
           }
-        : eventWeekWindow(q),
+        : eventWeekWindow(q) ||
+          (previous.constraints.residentMode === "ideas" &&
+          /something (?:different|new)/i.test(q)
+            ? previous.dateRange
+            : null),
     });
   if (
     /^(?:any |some )?(?:other|different|new) ideas[?!. ]*$/i.test(q) &&
@@ -414,8 +438,27 @@ export async function residentAnswer(mode: string, s: ConversationState) {
     case "fixtures":
       return fixture(q, today);
     case "walk":
-    case "tots":
-      return group(mode === "tots", today);
+      return group(false, today);
+    case "tots": {
+      if (s.area === "Featherstone") return group(true, today);
+      if (s.area === "Knottingley")
+        return answer(
+          "For toddler groups in Knottingley, " +
+            link("The Addy at Old Quarry Adventure Playground", "addy") +
+            " lists Wild Tots. Register your child first. I couldn’t confirm the next session or cost. Check " +
+            link("upcoming sessions", "addyDates") +
+            " or ring 01977 670953 before travelling.",
+          ["addy", "addyDates"],
+        );
+      return answer(
+        "I couldn’t verify a toddler session in " +
+          s.area +
+          ". " +
+          link("Wakefield Families Together", "groups1") +
+          " lists family hubs and their programmes. Check the age range and booking requirements.",
+        ["groups1"],
+      );
+    }
     case "leisure":
       return tonight(q, today);
     case "ideas":

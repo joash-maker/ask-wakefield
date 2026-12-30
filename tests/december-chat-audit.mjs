@@ -77,7 +77,8 @@ assert.match(
   family.reply,
   /31 December 2026[\s\S]*Anglers Country Park[\s\S]*parking costs £1[\s\S]*Pugneys[\s\S]*New Year’s Eve/,
 );
-assert.equal(family.sources.length, 3);
+assert.equal(family.sources.length, 4);
+assert.match(family.reply,/close at 2:30pm/);
 for (const chip of family.followups) {
   const next = await ask(chip, family);
   assert.equal(next.state.dateRange.start, "2026-12-31");
@@ -98,8 +99,10 @@ for (const q of [prompts[4], "Surprise me", "What should we do?"]) {
   assert.equal(ideas.sources.length, 3);
   assert.match(
     ideas.reply,
-    /Anglers[\s\S]*Hepworth[\s\S]*Thornes Park[\s\S]*Whereabouts/,
+    /Whereabouts/,
   );
+  assert.equal(new Set(ideas.sources.map(s=>s.url)).size,3);
+  assert.doesNotMatch(ideas.reply,/Anglers Country Park|Pugneys|Hepworth|Wakefield Museum|Pontefract Museum/);
   assert.equal(ideas.state.area, null);
   assert.equal(ideas.reply.split("?").length, 2);
 }

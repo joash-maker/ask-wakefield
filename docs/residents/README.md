@@ -28,3 +28,25 @@ Bands cover the named visit or activity for a resident. Free includes conditiona
 Additional official evidence for individual fields includes [Cathedral visits](https://www.wakefieldcathedral.org.uk/visit-us/tours/), [Pontefract admission](https://www.pontefract-races.co.uk/admission-prices/), [mining museum admission](https://www.ncm.org.uk/about-us/) and [Aspire pay and play](https://www.wakefield.gov.uk/sport-and-leisure/aspire-memberships-and-prices/pay-and-play-at-aspire-facilities). Review holiday exceptions before using these rows for a dated recommendation.
 
 The next collection round should start with Ossett, Horbury, Normanton, Featherstone, Knottingley, Hemsworth and South Kirkby, then bring Castleford up to five. Verify each new entry on its own official page.
+
+## Phase 2 from 30 December 2026
+
+The January protocol below replaces the original pass/fail rules. Muse corrected the post-release rainy-day answer to red in both modes because the museums were closed on 31 December. The corrected historical figure is 10/20 in each mode before three-grade review. It is not a green score.
+
+Run the same [20 enquiries](questions.json) every Sunday at 16:30 Europe/London. Start a new session for each fresh question. Then run all 20 in order in one new session, retaining history and signed state. Record the revision, London date, exact replies, working source pages and the reason for each grade. Report the three totals separately for each mode. Flag incomplete runs.
+
+- 🟢 Pass requires a relevant answer a resident can act on, including the requested practical details.
+- 🟠 Partial covers relevant leads that still require research. A directory cannot answer a request for a named local group. Q3 and Q17 need current detail in the reply.
+- 🔴 Fail covers dead ends, wrong context, repeats when new ideas were requested, invented facts, wrong dates and closed venues. Fix misleading replies first, before the next Sunday run.
+
+On 31 January 2027 judge each mode against 18 greens out of 20. Automated assertions do not assign grades.
+
+### Updating evidence
+
+The [100 records](core-100.csv) and [source register](sources.csv) compile into the chat at build time. Keep one physical line per entry and preserve column order. Use the operator or council page. Record the review date only after checking it. Missing evidence is stripped from the runtime. A free car park does not imply free entry. A Wi-Fi service does not establish a laptop policy. The mobile library stops are distinct locations, not permanent branches.
+
+Check each register entry on its stated rhythm. These are review intervals, not automated refresh jobs. The health walks, library events and Sun Lane class readers request dated pages at enquiry time. Check the swimming widget separately if sessions are not in the public timetable. Review the operator notices, holiday rules in residentCalendar.ts and residentSources.ts, and each dated fixture before publishing an update. Check cancellations, grounds versus visitor centres and café hours separately. Never project a season into the next year. The current fixture snapshot runs through 5 February for Trinity and 6 February for Tigers. Add confirmed later games before then.
+
+The [holiday table](https://www.wakefield.gov.uk/contact-wakefield-council/christmas-and-new-year-opening-times) overrides recurring listings such as Featherstone Storytime on 31 December. Check [museum reopening notices](https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/plan-your-visit-to-wakefield-museum/) separately. Do not treat the end of the council table as proof of reopening.
+
+Run `npm run typecheck` and `npm test` after edits. The resident Phase 2 test replays both modes with simulated retrieval and checks the calendar, expired kick-offs, service interruptions, venue filtering, cost detail and suggestion history.

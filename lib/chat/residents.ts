@@ -1,0 +1,518 @@
+import { eventWeekWindow, dateLabel } from "../event-week-window.js";
+import { londonCalendar, childAges } from "../event-request-policy.js";
+import type { ConversationState, TurnDelta } from "./types.ts";
+import {
+  closedOn,
+  answer,
+  datedFamily,
+  link,
+  places,
+  urls,
+  parkCafe,
+  londonTime,
+} from "./residentCalendar.ts";
+import { fixture, group, recycling, tonight } from "./residentSources.ts";
+
+const pool = [
+  [
+    "parks6",
+    "Look for signs of the old colliery on a woodland walk. Open daily.",
+  ],
+  [
+    "parks11",
+    "Try a ten-minute listening walk through the woodland and heath. Open daily.",
+  ],
+  [
+    "parks15",
+    "Take a sketchbook and draw the same view twice, once from memory. Open daily, with free parking adjacent to the library.",
+  ],
+  [
+    "parks16",
+    "See how many tree shapes you can spot in the woods. Open daily.",
+  ],
+  [
+    "parks17",
+    "Take a pair of binoculars to look for birds. Open daily with free parking at Heath.",
+  ],
+  [
+    "walton",
+    "Walk between the woodland and the ponds. Open daily with free parking.",
+  ],
+  [
+    "parks8",
+    "Follow the surfaced paths at Alverthorpe Meadows and Wrenthorpe Park. Open daily with free parking off Wrenthorpe Lane.",
+  ],
+  [
+    "parks9",
+    "Take binoculars to Stanley Marsh and follow the circular path. Open daily with free parking.",
+  ],
+  [
+    "parks10",
+    "Try a photo walk by the ponds at Fitzwilliam Country Park. Open daily with free parking.",
+  ],
+  ["parks13", "Take a kite to Heath Common. Open daily with free parking."],
+  [
+    "parks4",
+    "Take a ball to Pontefract Park or try the play area. Open daily with free parking.",
+  ],
+  [
+    "12",
+    "Draw the skyline at Sandal Castle. Free entry every day including bank holidays.",
+  ],
+  [
+    "30",
+    "Follow the free nature trail at Thornes Park. The park opens every day.",
+  ],
+  [
+    "17",
+    "Spot birds from the hides at Anglers Country Park. The park opens 24 hours. Parking costs £1 for two hours between 9am and 6pm.",
+  ],
+  [
+    "7",
+    "Hunt for unusual objects indoors at Wakefield Museum. Entry is free. Check opening times first.",
+  ],
+  [
+    "10",
+    "Explore the displays at Pontefract Museum indoors for free. Check opening times first.",
+  ],
+  [
+    "1",
+    "Pick a favourite sculpture at The Hepworth Wakefield. District residents and under-18s enter free. Check gallery hours first.",
+  ],
+];
+export function seenIdeas(history: string, prior: unknown) {
+  return pool
+    .map(([key]) => key)
+    .filter((key) => {
+      const p = places.find((v) => v.url === urls[key])!;
+      return (
+        (Array.isArray(prior) && prior.includes(key)) ||
+        history
+          .toLowerCase()
+          .includes(
+            p.name.toLowerCase().replace("the hepworth wakefield", "hepworth"),
+          ) ||
+        history.includes(p.url)
+      );
+    });
+}
+let cursor = Math.floor(Math.random() * pool.length);
+export function freshIdeas(state: ConversationState) {
+  const span = state.dateRange,
+    seen = state.constraints.seenIdeas || [];
+  const available = pool.filter(
+    ([key]) =>
+      !seen.includes(key) &&
+      !closedOn(
+        places.find((p) => p.url === urls[key])!.name,
+        londonCalendar().today,
+      ) &&
+      (!span || !["1", "7", "10"].includes(key)),
+  );
+  if (!available.length)
+    return answer(
+      "You’ve seen all the places I can confirm for that request. Try a free photo challenge instead. Find three local details you’ve never noticed before. Which town should I check next?",
+      [],
+    );
+  const start = cursor++ % available.length;
+  const options = available.slice(start).concat(available.slice(0, start));
+  const inside = options.find(([k]) => ["1", "7", "10"].includes(k));
+  const picks = [
+    ...options.filter(([k]) => !["1", "7", "10"].includes(k)).slice(0, 2),
+    ...(inside ? [inside] : []),
+  ];
+  for (const item of options)
+    if (picks.length < 3 && !picks.includes(item)) picks.push(item);
+  const intro = span
+    ? "From " +
+      dateLabel(span.from) +
+      " to " +
+      dateLabel(span.end) +
+      ", try these in daylight."
+    : "Fancy a change?";
+  if (!picks.some(([, text]) => /free|£/i.test(text))) {
+    const priced = options.find(([, text]) => /free|£/i.test(text));
+    if (priced) picks[picks.length - 1] = priced;
+  }
+  return answer(
+    intro +
+      "\n\n" +
+      picks
+        .map(
+          ([key, note]) =>
+            link(places.find((p) => p.url === urls[key])!.name, key) +
+            "\n" +
+            note,
+        )
+        .join("\n\n") +
+      "\n\nWhereabouts are you, and who’s coming along?",
+    picks.map((p) => p[0]),
+    ["Something different", "Free family ideas this week"],
+  );
+}
+export function residentDelta(
+  q: string,
+  previous: ConversationState,
+): TurnDelta | undefined {
+  const cal = londonCalendar();
+  const basic = (mode: string, extra: Partial<TurnDelta> = {}): TurnDelta => ({
+    question: q,
+    operation: "discover",
+    topic: "guide",
+    newTopic: true,
+    clearSelection: true,
+    requirements: { residentMode: mode },
+    ...extra,
+  });
+  const requested =
+    (/today|tomorrow|next (saturday|sunday)/i.test(q)
+      ? eventWeekWindow(q)?.from
+      : null) ||
+    (/this weekend/i.test(q)
+      ? cal.saturday < cal.today
+        ? cal.today
+        : cal.saturday
+      : null);
+  if (requested && closedOn(q, requested))
+    return basic("closed", {
+      dateRange: {
+        kind: "day",
+        start: requested,
+        from: requested,
+        end: requested,
+        today: cal.today,
+      },
+    });
+  if (
+    /\b(tip|recycling centre|hwrc)\b/i.test(q) &&
+    /ossett|south kirkby|glasshoughton|hemsworth|castleford|pontefract|wakefield/i.test(
+      q,
+    ) &&
+    /open now|open today|open at the moment/i.test(q)
+  )
+    return basic("waste");
+  if (
+    /\b(wakefield trinity|castleford tigers)\b/i.test(q) &&
+    /next|upcoming/i.test(q) &&
+    /play|kick.?off|match|game|fixture/i.test(q) &&
+    !/home|away|women|academy|reserves|league/i.test(q)
+  )
+    return basic("fixtures");
+  if (/featherstone/i.test(q) && /toddler|parent group|baby group/i.test(q))
+    return basic("tots");
+  if (/horbury/i.test(q) && /walk(?:ing)? (group|club)|health walk/i.test(q))
+    return basic("walk");
+  if (
+    /tonight/i.test(q) &&
+    /swim|gym class/i.test(q) &&
+    /wakefield|sun lane/i.test(q) &&
+    !/kids|child|beginner|free|after|before|under|£|pontefract/i.test(q)
+  )
+    return basic("leisure");
+  if (
+    /\bsunday (?:lunch|roast|dinner)\b/i.test(q) &&
+    (/normanton|whitwood|castleford|horbury|ossett/i.test(q) ||
+      (!/\b(in|near|at) /i.test(q) &&
+        previous.topic === "food" &&
+        previous.area === "Normanton")) &&
+    !/vegan|halal|gluten|wheelchair|£/i.test(q)
+  )
+    return basic("meal", {
+      topic: "food",
+      area:
+        q.match(/normanton|whitwood|castleford|horbury|ossett/i)?.[0] ||
+        "Normanton",
+      needs: ["food"],
+      requirements: { residentMode: "meal", restaurantSearch: true },
+    });
+  if (
+    /pontefract/i.test(q) &&
+    /laptop|wi-?fi|somewhere to work/i.test(q) &&
+    /caf[eé]|coffee/i.test(q)
+  )
+    return basic("work", {
+      topic: "food",
+      needs: ["coffee"],
+      area: "Pontefract",
+    });
+  if (
+    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)|what should (?:we|i) do|any ideas|(?:not those[,.]? )?something (?:different|new))(?:\s*[,.:–—-]?\s*(?:something (?:new|different) (?:to try )?)?(?:this week|tomorrow|this weekend)(?: in the district)?)?(?: please)?[?!. ]*$/i.test(
+      q,
+    )
+  )
+    return basic("ideas", {
+      dateRange: /weekend/i.test(q)
+        ? {
+            kind: "weekend",
+            from: cal.saturday < cal.today ? cal.today : cal.saturday,
+            start: cal.saturday,
+            end: cal.sunday,
+            today: cal.today,
+          }
+        : eventWeekWindow(q),
+    });
+  if (
+    /^(?:any |some )?(?:other|different|new) ideas[?!. ]*$/i.test(q) &&
+    previous.constraints.residentMode === "ideas"
+  )
+    return basic("ideas", { dateRange: previous.dateRange });
+  const local = q.match(
+    /^(?:show me |any |what |which )?(?:local )?(places|parks|libraries|caf[eé]s|restaurants|things to do)(?: are there)? in ([a-z ]+?)[?.!]*$/i,
+  );
+  if (
+    local &&
+    places.some((p) => p.town.toLowerCase() === local[2].toLowerCase())
+  )
+    return basic("town", { area: local[2] });
+  if (
+    /\b(there|that place|he[pP]worth|museum|castle|ysp|theatre|pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south kirkby|leeds|york|wheelchair|dog|£|bus|accessible)\b/i.test(
+      q,
+    ) ||
+    /£|\d\s*(?:am|pm)|after |before /i.test(q)
+  )
+    return;
+  const saturday = /saturday/i.test(q),
+    sat = cal.saturday < cal.today ? cal.followingSaturday : cal.saturday;
+  const day = saturday
+    ? sat
+    : /sunday/i.test(q)
+      ? cal.sunday
+      : /tomorrow/i.test(q)
+        ? cal.tomorrow
+        : /weekend/i.test(q)
+          ? sat > cal.sunday
+            ? cal.sunday
+            : sat
+          : cal.today;
+  const dateRange = {
+    kind: "day",
+    start: day,
+    from: day,
+    end: day,
+    today: cal.today,
+  };
+  if (
+    previous.constraints.residentMode === "pram" &&
+    /^(?:what about |how about )?(?:today|tomorrow|saturday|sunday|this weekend)[?.! ]*$/i.test(
+      q,
+    )
+  )
+    return basic("pram", { dateRange });
+  if (
+    /pram|pushchair|buggy/i.test(q) &&
+    /walk|stroll/i.test(q) &&
+    /caf[eé]|coffee/i.test(q)
+  )
+    return basic("pram", {
+      dateRange: /today|tomorrow|saturday|sunday|weekend/i.test(q)
+        ? dateRange
+        : null,
+    });
+  if (
+    /kids|children|family/i.test(q) &&
+    !/events?|shows?|parking|classes|cinema|club|next week|\d+ (?:jan|feb|dec)/i.test(
+      q,
+    )
+  ) {
+    const rain = /rainy day|wet weather/i.test(q),
+      cheap = /not too pricey|affordable|low.cost|cheap|budget/i.test(q);
+    if (
+      rain ||
+      (cheap && (saturday || /tomorrow|weekend|this week/i.test(q))) ||
+      /free family ideas/i.test(q)
+    ) {
+      const target = /this week/i.test(q)
+        ? eventWeekWindow("this week")!
+        : dateRange;
+      return basic(rain || /indoor/i.test(q) ? "rain" : "family", {
+        topic: "events",
+        family: true,
+        freeOnly: /free/i.test(q),
+        ages: childAges(q, true),
+        dateRange: target,
+        weekday: saturday ? "saturday" : null,
+      });
+    }
+  }
+}
+export async function residentAnswer(mode: string, s: ConversationState) {
+  const q = s.question,
+    today = londonCalendar().today;
+  switch (mode) {
+    case "town": {
+      const kind = /libraries/i.test(q)
+        ? /Library/i
+        : /parks/i.test(q)
+          ? /Park|Playground|Recreation/i
+          : /restaurants/i.test(q)
+            ? /Restaurant|Pub/i
+            : /caf[eé]s/i.test(q)
+              ? /Café/i
+              : /^(?!Parking|Recycling|Rail)/;
+      const found = places
+        .filter(
+          (p) =>
+            p.town.toLowerCase() === s.area?.toLowerCase() &&
+            kind.test(p.category) &&
+            !closedOn(p.name, today),
+        )
+        .slice(0, 4);
+      if (!found.length)
+        return answer(
+          "I couldn’t confirm that type of place in " +
+            s.area +
+            ". Which nearby town would suit you?",
+          [],
+        );
+      return {
+        reply:
+          "Some starting points in " +
+          found[0].town +
+          ". Check holiday changes before travelling.\n\n" +
+          found
+            .map(
+              (p) =>
+                "[" +
+                p.name +
+                "](" +
+                p.url +
+                ")\n" +
+                [p.category, p.cost, p.note, p.hours, p.parking, p.booking]
+                  .filter(Boolean)
+                  .join(". "),
+            )
+            .join("\n\n"),
+        sources: found.map((p) => ({ title: p.name, url: p.url })),
+        choices: [],
+      };
+    }
+    case "closed": {
+      const source = /castleford museum/i.test(q)
+        ? "cm"
+        : /pontefract museum/i.test(q)
+          ? "10"
+          : /wakefield museum/i.test(q)
+            ? "7"
+            : /hepworth/i.test(q)
+              ? "1"
+              : /castle|keep caf/i.test(q)
+                ? "9"
+                : "xmas0";
+      const detail = places.find((p) => p.url === urls[source]);
+      return answer(
+        "Closed on " +
+          dateLabel(s.dateRange!.from) +
+          ". " +
+          (detail?.season || "Check the council holiday schedule.") +
+          ". " +
+          link("Opening details", source),
+        [source],
+      );
+    }
+    case "waste":
+      return recycling(q, today);
+    case "fixtures":
+      return fixture(q, today);
+    case "walk":
+    case "tots":
+      return group(mode === "tots", today);
+    case "leisure":
+      return tonight(q, today);
+    case "ideas":
+      return freshIdeas(s);
+    case "meal": {
+      const size = q.match(/(?:for|party of|table of) (\d{1,2}|six)\b/i)?.[1];
+      const k = /horbury/i.test(q) ? "hr2" : /ossett/i.test(q) ? "os0" : "tree";
+      const p = places.find((p) => p.url === urls[k])!;
+      return answer(
+        link(p.name, k) +
+          (k === "tree"
+            ? " is in Whitwood, Castleford" +
+              (/normanton/i.test(s.area || "") ? ", outside Normanton" : "") +
+              "."
+            : " in " + p.town + ".") +
+          " " +
+          p.booking +
+          ". " +
+          (k === "hr2" ? "Roasts run from noon to 6pm. " : "") +
+          "Reserve a table" +
+          (size ? " for " + size : "") +
+          " and confirm the Sunday serving time and price. I haven’t checked table availability.",
+        [k],
+      );
+    }
+    case "work":
+      return answer(
+        "In Pontefract I’d start with " +
+          link("Cromwells", "crom") +
+          " for coffee. Food starts at 8am Monday to Saturday. Ring 01977 702702 first as I couldn’t verify Wi-Fi or a laptop policy.\n\nIf you need Wi-Fi, " +
+          link("The Broken Bridge", "broken") +
+          " on Horsefair is a pub. The operator confirms " +
+          link("free Wi-Fi", "wifi") +
+          ". Ring 01977 781640 to check whether you can work at a table.\n\n" +
+          (closedOn("Pontefract Library", today)
+            ? "The library is closed over New Year. " +
+              link("Holiday hours", "xmas0")
+            : link("Pontefract Library", "lib2") +
+              " also has free Wi-Fi if you prefer a separate work stop."),
+        [
+          "crom",
+          "broken",
+          "wifi",
+          closedOn("Pontefract Library", today) ? "xmas0" : "lib2",
+        ],
+      );
+    case "pram": {
+      const day = s.dateRange?.from,
+        hours = day && parkCafe(day);
+      if (
+        day &&
+        (!hours ||
+          hours === "closed" ||
+          (day === today &&
+            hours.startsWith("8:30") &&
+            londonTime() >= "14:30"))
+      )
+        return answer(
+          "For " +
+            dateLabel(day) +
+            ", " +
+            (hours === "closed"
+              ? "the park cafés are closed."
+              : hours
+                ? "the café has finished serving."
+                : "I couldn’t confirm café opening for that date.") +
+            " Would a different morning work?",
+          hours ? ["xmas0"] : ["story"],
+        );
+      return answer(
+        (day ? dateLabel(day) + ". " : "") +
+          "At " +
+          link("Pugneys Country Park", "29") +
+          ", follow the circular " +
+          link("Blown Away lake trail", "story") +
+          ". The council lists the route as accessible by buggy and wheelchair. Finish back at the Boat House café. Parking is £1 for two hours or £2 for four. " +
+          (day
+            ? "The café opens " +
+              hours +
+              ". " +
+              link("Holiday timetable", "xmas0")
+            : "Usual café hours are 9am to 4pm, with holiday changes. Which day are you going?"),
+        day ? ["29", "story", "xmas0"] : ["29", "story"],
+      );
+    }
+    default: {
+      const span = s.dateRange!,
+        day =
+          span.from === today && londonTime() >= "16:00" && span.end > today
+            ? londonCalendar().tomorrow
+            : span.from;
+      if (day === today && londonTime() >= "16:00")
+        return answer(
+          "It’s late for a daytime visit. For a free activity at home, make a treasure map and take turns hiding clues. Would tomorrow morning work for a trip out?",
+          [],
+        );
+      return datedFamily(day, mode === "rain", s.freeOnly);
+    }
+  }
+}

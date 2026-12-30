@@ -1,3 +1,4 @@
+import { galleryDay, parkCafe, urls } from "./residentCalendar.ts";
 import { dateLabel, eventWeekWindow } from "../event-week-window.js";
 import { childAges } from "../event-request-policy.js";
 import type { ConversationState, TurnDelta } from "./types.ts";
@@ -18,7 +19,6 @@ export const hepworthVisit = {
   title: "Gallery hours, tickets and parking",
   url: "https://hepworthwakefield.org/your-visit/",
 };
-const thornes = { title: "Thornes Park", url: parks + "thornes-park/" };
 const link = (source: typeof anglers) =>
   "[" + source.title + "](" + source.url + ")";
 
@@ -45,19 +45,6 @@ export function visitDelta(
   q: string,
   previous: ConversationState,
 ): TurnDelta | undefined {
-  if (
-    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)(?:\s*[,.:–—-]\s*something new to try this week in the district)?|what should (?:we|i) do|any ideas)(?: please)?[?!. ]*$/i.test(
-      q,
-    )
-  )
-    return {
-      question: q,
-      topic: "guide",
-      operation: "discover",
-      newTopic: true,
-      requirements: { visitMode: "ideas", ideasThisWeek: /this week/i.test(q) },
-    };
-
   const refine =
     previous.constraints.visitMode === "parks" &&
     previous.topic === "events" &&
@@ -113,35 +100,7 @@ export function visitDelta(
   };
 }
 
-export function everydayIdeas(intro = "Let’s fix that. Here are three ideas.") {
-  return {
-    reply:
-      intro +
-      "\n\n" +
-      link(anglers) +
-      " for a lakeside wander and a spot of birdwatching.\n\n" +
-      "[The Hepworth Wakefield](" +
-      hepworthVisit.url +
-      ") for an indoor sculpture hunt. Check admission and opening times first.\n\n" +
-      "For a free outing, explore " +
-      link(thornes) +
-      " and follow the nature trail.\n\n" +
-      "Whereabouts are you, and who’s coming along?",
-    sources: [anglers, hepworthVisit, thornes],
-    choices: [
-      "Family day out with parking",
-      "What’s on this week?",
-      "Coffee in Pontefract",
-    ],
-  };
-}
-
 export function visitIdeas(s: ConversationState) {
-  if (s.constraints.visitMode === "ideas") {
-    if (!s.constraints.ideasThisWeek) return everydayIdeas();
-    const week = eventWeekWindow("this week")!;
-    return everydayIdeas("From "+dateLabel(week.from)+" to "+dateLabel(week.end)+", try a mini challenge. These are ideas you can do yourself. Check holiday hours first.");
-  }
   const ideas = [
     {
       source: anglers,
@@ -171,15 +130,35 @@ export function visitIdeas(s: ConversationState) {
         : "children aged " + s.ages.join(" and "))
     : "";
   const setting = s.constraints.eventSetting;
-  const options =
+  const selected =
     setting === "indoor"
       ? ideas.slice(2)
       : setting === "outdoor"
         ? ideas.slice(0, 2)
         : ideas;
+  const options = selected.filter(
+    ({ source }) =>
+      !day ||
+      source === anglers ||
+      (source === hepworthVisit
+        ? galleryDay(day.from)
+        : Boolean(parkCafe(day.from) && parkCafe(day.from) !== "closed")),
+  );
+  if (!options.length)
+    return {
+      reply:
+        "I couldn’t confirm an indoor visit with parking for that date. Would a different day work?",
+      sources: [],
+      choices: ["Outdoors only"],
+    };
   const holiday = day?.from.endsWith("-12-31");
   const caveat = holiday
-    ? "It’s New Year’s Eve. Check for early closing before travelling, especially for cafés and toilets."
+    ? "It’s New Year’s Eve. " +
+      (day?.from === "2026-12-31" && setting !== "indoor"
+        ? "Park cafés close at 2:30pm. [Council holiday times](" +
+          urls.xmas0 +
+          ")"
+        : "Check for early closing before travelling.")
     : "Check opening times and parking before travelling.";
   return {
     reply:
@@ -202,7 +181,12 @@ export function visitIdeas(s: ConversationState) {
       "\n\n" +
       caveat +
       (setting ? "" : "\n\nWould you prefer indoors or outdoors?"),
-    sources: options.map((o) => o.source),
+    sources: [
+      ...options.map((o) => o.source),
+      ...(day?.from === "2026-12-31" && setting !== "indoor"
+        ? [{ title: "Council holiday times", url: urls.xmas0 }]
+        : []),
+    ],
     choices: setting
       ? ["All options", setting === "indoor" ? "Outdoors only" : "Indoors only"]
       : ["Indoors only", "Outdoors only"],

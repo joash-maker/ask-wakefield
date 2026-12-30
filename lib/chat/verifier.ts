@@ -1,3 +1,4 @@
+import {closedOn} from "./residentCalendar.ts";
 import type {
   ConversationState,
   Retrieval,
@@ -57,6 +58,8 @@ export function verifyResponseDraft(
     )
       continue;
     const record = records.get(item.recordId);
+    if (record && record.entityType !== "guidance" && state.dateRange &&
+        closedOn([record.venue,record.title,record.sourceUrl?.replaceAll("-"," ")].join(" "),state.dateRange.from)) continue;
     if (!record || checked.some((r) => r.id === record.id)) continue;
     if (!record.sourceUrl && record.entityType !== "guidance") continue;
     if (record.sourceUrl) {

@@ -50,7 +50,7 @@ for (const n of [1, 2, 3, 4, 5, 6, 7, 14, 19, 20]) {
   if (n === 20)
     assert.match(
       result.reply,
-      /30 December 2026.*3 January 2027[\s\S]*Thornes Park/,
+      /30 December 2026.*3 January 2027[\s\S]*free/i,
     );
 }
 now = "2027-09-02T10:00:00Z";

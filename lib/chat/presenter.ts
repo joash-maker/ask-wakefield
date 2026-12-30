@@ -1,4 +1,6 @@
-import { galleryInfo, hepworthVisit, everydayIdeas } from "./visitIdeas.ts";
+import {closedOn,datedFamily} from "./residentCalendar.ts";
+import {freshIdeas} from "./residents.ts";
+import { galleryInfo, hepworthVisit } from "./visitIdeas.ts";
 import { districtCafeTown } from "./namedMenu.ts";
 import { pontefractCoffeeEvidence } from "./reviewedCoffee.ts";
 import { foodCentreForBranch, foodCentres } from "./foodLocation.ts";
@@ -101,6 +103,7 @@ function distinctSources(sources: any[], records: CanonicalRecord[]) {
   });
 }
 function familyPlaceGuide(state: ConversationState) {
+      if(state.dateRange && closedOn("Wakefield Museum",state.dateRange.from)) return datedFamily(state.dateRange.from,false,true);
       const museumUrl = "https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/for-families/";
       const parkUrl = "https://www.wakefield.gov.uk/parks-countryside-and-outdoor-spaces/parks/thornes-park";
       const who = state.ages.length ? " for ages " + new Intl.ListFormat("en-GB").format(state.ages.map(String)) : "";
@@ -326,7 +329,7 @@ export function renderResponse(payload: VerifiedPayload) {
         reply += "\n\n" + [...new Set(records.map(r=>r.fields.activityNote).filter(Boolean))].join(" ");
       }
     }
-    const running = ctx.unsupported ? [] : ctx.alsoRunning || [];
+    const running = ctx.unsupported ? [] : (ctx.alsoRunning || []).filter((item:any)=>!closedOn([item.venue,item.title,item.url?.replaceAll("-"," ")].join(" "),state.dateRange?.from||""));
     if (running.length && !state.family) {
       const block =
         "\n\nAlso running at the moment\nI haven’t confirmed today’s opening for these, so check before you go.\n\n" +
@@ -353,7 +356,7 @@ export function renderResponse(payload: VerifiedPayload) {
         !state.family && !state.area && !state.freeOnly && !state.paidOnly && !state.timeWindow &&
         !state.restrictions.length && !state.includeCategories.length && !state.excludeCategories.length &&
         !state.constraints.eventSetting && /^what(?:['’]s| is) on(?: in (?:the )?wakefield(?: district)?)? (?:today|tomorrow|this weekend|this week|next week)[?.! ]*$/i.test(state.question)) {
-      const guide = everydayIdeas("These are places to try. Check hours before travelling.");
+      const guide = freshIdeas(state);
       reply += "\n\n"+guide.reply;
       sources.push(...guide.sources);
     }
@@ -713,9 +716,9 @@ export function renderResponse(payload: VerifiedPayload) {
         ? `I couldn’t verify any ${diningLabel || (state.needs.includes("food") ? "places to eat" : "coffee shops")} listed as open now ${relation} ${scope}.`
       : ctx.strict
         ? `I couldn’t verify both a hot chocolate menu and the opening hours for your visit in ${scope}. I haven’t included unverified alternatives.`
-        : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : "coffee shops"} in ${scope} from this check. There may be others.`;
+        : `I couldn’t verify suitable ${state.needs.includes("hot_chocolate") ? "places serving both coffee and hot chocolate" : state.needs.includes("food") ? "places to eat" : "coffee shops"} in ${scope} from this check. There may be others.`;
     if (!records.length && !ctx.strict && time?.mode !== "now" && (streets.length || requestedClock || state.operation === "more")) {
-      const what = state.operation === "more" ? "any more coffee shops" : "coffee shops";
+      const what = (state.operation === "more" ? "any more " : "") + (state.needs.includes("food") ? "places to eat" : "coffee shops");
       reply = `I couldn’t verify ${what} ${relation} ${scope}${requestedClock ? (time.mode === "after" ? " with hours extending past " : " open at ") + requestedClock : ""}. There may be others.`;
     }
     if (records.length && ((time?.mode === "now" && ctx.checkedCoffeeNow) || ctx.lateCoffee))
@@ -745,7 +748,7 @@ export function renderResponse(payload: VerifiedPayload) {
       : time
         ? (state.area ? "Would you like me to try a wider area?" : "")
         : state.area
-        ? "What time are you thinking of going?"
+        ? state.needs.includes("food") ? "Would you like me to check a nearby town?" : "What time are you thinking of going?"
         : "Which part of the district would suit you?";
   } else if (mode === "outing-requirements") {
     reply =

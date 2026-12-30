@@ -48,6 +48,8 @@ export function trustAnswer(q:string, previous:ConversationState){
       "[Find your nearest warm space]("+spaces+") and check opening hours before travelling, especially over the holidays.\n\nWhich town or village are you near?",
       ["Wakefield Council warm spaces",spaces]);
   }
+  // Site-specific opening enquiries need the operator's hours.
+  if (/\b(tip|recycling centre|hwrc)\b/i.test(q)&&/ossett|south kirkby|glasshoughton|hemsworth|castleford|pontefract|wakefield/i.test(q)&&/open now|open today|open at the moment/i.test(q)) return null;
   const civic = councilGuidance(q);
   if (civic) return to(civic.reply, ...civic.links as [string,string][]);
   // Only an explicit destination, not a Leeds–Wakefield journey or a Wakefield

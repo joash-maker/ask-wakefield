@@ -1,3 +1,4 @@
+import {seenIdeas} from "./residents.ts";
 import { planTurn } from "./turnPlan.ts";
 import { extractIntentAndDelta } from "./intent.ts";
 import {
@@ -47,6 +48,8 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
     const answer = await openAnswer(messages, prev);
     if (answer) return general(answer);
   }
+  const seen=seenIdeas(messages.filter(m=>m.role==="assistant").map(m=>m.content).join(" "),prev.constraints.seenIdeas);
+  if(seen.length)state.constraints.seenIdeas=seen;
   const retrieval = await queryAndFilterCanonicalRecords(
     state,
     delta,
@@ -87,5 +90,7 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   );
   const all = retrieval.context?.allRecords || retrieval.records;
   const next = delta.requirements?.trustAside ? prev : commitRetrievedState(state, all, visibleIds, retrieval.context);
+  const remembered=seenIdeas(response.reply,seen);
+  if(remembered.length)next.constraints.seenIdeas=remembered;
   return { ...response, state: next };
 }

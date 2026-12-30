@@ -1,3 +1,4 @@
+import {residentDelta} from "./residents.ts";
 import { visitDelta } from "./visitIdeas.ts";
 import { activityTopic } from "../events/activity-search.js";
 import { christmasWindow, seasonalServiceKind } from "../events/seasonal-services.js";
@@ -56,6 +57,7 @@ export async function extractIntentAndDelta(
   const q = question.trim().replace(/\bwhare\b/gi,"where"),
     n = norm(q),
     cal = londonCalendar();
+  const resident = residentDelta(q,previous); if(resident)return resident;
   const visit = visitDelta(q, previous);
   if (visit) return visit;
   // "Where can we park?" is a parking question. "Thornes Park" is not.
@@ -210,7 +212,7 @@ export async function extractIntentAndDelta(
       ...(namedDay || dateWeekday ? {weekday:namedDay || dateWeekday} : {}) };
   }
   const genericOpen = /^(?:and |so |what about )?(?:(?:is (?:there )?)?(?:anything|anywhere)(?: else)? (?:still )?open|what(?:['’]s| is) open)(?: (?:right )?now)?(?: (?:in|near) [a-z ]{2,32})?[?!. ]*$/i.test(q);
-  const mealOpen = /\b(?:food|caf[eé]s?|coffee|restaurants?|takeaways?|sit[- ]down|dine[- ]in|places? to eat|somewhere to eat)\b/i.test(q) &&
+  const mealOpen = /\b(?:food|lunch|dinner|caf[eé]s?|coffee|restaurants?|takeaways?|sit[- ]down|dine[- ]in|places? to eat|somewhere to eat)\b/i.test(q) &&
     !/\b(?:events?|market|festival|pharmacy|chemist|family|kids?|gluten|allerg\w*|vegan|wheelchair|accessible|halal|parking|station|after|before)\b/i.test(q);
   if ((clockRequirement?.mode === "now" || genericOpen) && !/\b(?:tomorrow|tonight|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|after|before|later|next|weekend|at \d|market|festival|pharmacy|chemist|library|supermarket|swimming|car park)\b/i.test(q) && !exactVenue && (genericOpen || mealOpen && !/^(?:is|does) (?!there\b|any\b|anywhere\b|anything\b)/i.test(q))) {
     const town = q.match(/\b(pontefract|castleford|ossett|horbury|normanton|featherstone|knottingley|hemsworth|south elmsall|south kirkby)\b/i)?.[1];
@@ -224,7 +226,7 @@ export async function extractIntentAndDelta(
     const inherited = previous.topic === "food" ? previous.needs : [];
     const lastCategory = /\b(?:cafe|coffee|espresso|bakery)\b/i.test(priorPlace?.type || "") ? "coffee"
       : /\b(?:restaurant|deli|takeaway|diner|pizzeria)\b/i.test(priorPlace?.type || "") ? "food" : null;
-    const needs = mealOpen ? [/\b(?:caf[eé]s?|coffee)\b/i.test(q) ? "coffee" : "food"]
+    const needs = mealOpen ? [!/\b(?:lunch|dinner)\b/i.test(q) && /\b(?:caf[eé]s?|coffee)\b/i.test(q) ? "coffee" : "food"]
       : inherited.length ? inherited : lastCategory ? [lastCategory] : [];
     const nowDining = /\b(?:takeaways?|pickup|collection)\b/i.test(q) ? "takeaway" :
       /\b(?:restaurants?|sit[- ]down|dine[- ]in)\b/i.test(q) ? "sit-down" :
@@ -590,7 +592,7 @@ export async function extractIntentAndDelta(
   }
   if (needs.length) delta.needs = needs;
   const restaurantQuery = needs.length === 1 && needs[0] === "food" &&
-    /\b(?:places? to eat|somewhere to eat|good food|restaurants?)\b/i.test(q) && !delta.selectedId;
+    /\b(?:places? to eat|somewhere to eat|good food|restaurants?|sunday lunch|sunday dinner|sunday roast)\b/i.test(q) && !delta.selectedId;
   if (needs.length || delta.selectedId) {
     delta.requirements = {...delta.requirements, restaurantSearch: restaurantQuery, cuisine:null, diningStyle:null};
     if (restaurantQuery) {

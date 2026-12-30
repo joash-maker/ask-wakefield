@@ -32,10 +32,12 @@ export function applyVenueScope(q:string, delta:TurnDelta, previous:Conversation
     clearSelection:true, reference:true,
     requirements:{...delta.requirements,venueScope:venue.id},
   };
-  if (!venue && previous.constraints.venueScope && delta.topic === "events" &&
+  if (!venue && previous.constraints.venueScope &&
+      (delta.topic === "events" || delta.family) &&
       !/\b(?:there|that (?:place|venue)|at it|same place)\b/i.test(q) &&
-      /\b(?:family (?:day out|outing)|day out with|where can (?:we|i) take|things to do|somewhere to take)\b/i.test(q))
-    return {...delta,newTopic:true,operation:"discover",clearSelection:true,
+      /\b(?:plan (?:a |an |my |our )?(?:day|weekend|saturday|sunday) with (?:the )?(?:kids|children)|family (?:day out|outing)|day out with|where can (?:we|i) take|things to do|somewhere to take)\b/i.test(q))
+    return {...delta,topic:"events",newTopic:true,operation:"discover",clearSelection:true,
+      dateRange:delta.dateRange || (delta.weekday ? eventWeekWindow("next seven days") : null),
       requirements:{...delta.requirements,venueScope:null}};
   if (!venue && previous.constraints.venueScope &&
       (delta.area!=null || /\b(?:whole district|across (?:the )?wakefield|anywhere in wakefield)\b/i.test(q) || explicitEvents && delta.operation==="discover" && !delta.reference))

@@ -46,7 +46,7 @@ export function visitDelta(
   previous: ConversationState,
 ): TurnDelta | undefined {
   if (
-    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)|what should (?:we|i) do|any ideas)(?: please)?[?!. ]*$/i.test(
+    /^(?:i(?:['’]?m| am) bored|we(?:['’]?re| are) bored|surprise (?:me|us)(?:\s*[,.:–—-]\s*something new to try this week in the district)?|what should (?:we|i) do|any ideas)(?: please)?[?!. ]*$/i.test(
       q,
     )
   )
@@ -55,7 +55,7 @@ export function visitDelta(
       topic: "guide",
       operation: "discover",
       newTopic: true,
-      requirements: { visitMode: "ideas" },
+      requirements: { visitMode: "ideas", ideasThisWeek: /this week/i.test(q) },
     };
 
   const refine =
@@ -137,7 +137,11 @@ export function everydayIdeas(intro = "Let’s fix that. Here are three ideas.")
 }
 
 export function visitIdeas(s: ConversationState) {
-  if (s.constraints.visitMode === "ideas") return everydayIdeas();
+  if (s.constraints.visitMode === "ideas") {
+    if (!s.constraints.ideasThisWeek) return everydayIdeas();
+    const week = eventWeekWindow("this week")!;
+    return everydayIdeas("From "+dateLabel(week.from)+" to "+dateLabel(week.end)+", try a mini challenge. These are ideas you can do yourself. Check holiday hours first.");
+  }
   const ideas = [
     {
       source: anglers,

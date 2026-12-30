@@ -50,3 +50,17 @@ Check each register entry on its stated rhythm. These are review intervals, not 
 The [holiday table](https://www.wakefield.gov.uk/contact-wakefield-council/christmas-and-new-year-opening-times) overrides recurring listings such as Featherstone Storytime on 31 December. Check [museum reopening notices](https://museumsandcastles.wakefield.gov.uk/visit/wakefield-museum/plan-your-visit-to-wakefield-museum/) separately. Do not treat the end of the council table as proof of reopening.
 
 Run `npm run typecheck` and `npm test` after edits. The resident Phase 2 test replays both modes with simulated retrieval and checks the calendar, expired kick-offs, service interruptions, venue filtering, cost detail and suggestion history.
+
+### Phase 2.1 follow-up checks
+
+Keep these outside the 20-question scores. After both runs, use a fresh conversation for each pair, carrying history and the signed state within the pair.
+
+| Start | Reply | Check |
+| --- | --- | --- |
+| Q14 | Wakefield | Named city facilities, practical hours, current holiday exception, no repeated town question |
+| Q14 | Pontefract | Local details, no Wakefield city-centre carry-over |
+| Q10 | Tomorrow | Same accessible walk requirement, date checked before a café is recommended |
+
+Also try short replies to other clarifications. Record any dead ends separately. Run `node tests/invited-followups.mjs` after building the runtime to check the dated examples.
+
+For Featherstone, use the council event filter labelled In next month. The initial seven-day view can end before the next session. Check library closures before trusting a recurring event. For Pontefract, keep the operator’s quiet-device guidance separate from guarantees about desks or sockets. Castleford’s council map is a referral. It cannot earn a green without current disruption details in the reply. A possible future feed is the [Department for Transport roadworks service](https://www.gov.uk/guidance/find-and-use-roadworks-data), which requires registration.

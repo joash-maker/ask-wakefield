@@ -1,3 +1,4 @@
+import {townPrompt,warmIntent} from "./warmSpaces.ts";
 import {seenIdeas} from "./residents.ts";
 import { planTurn } from "./turnPlan.ts";
 import { extractIntentAndDelta } from "./intent.ts";
@@ -25,6 +26,9 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
       prev = mergeConversationState(prev, d);
     }
   }
+  // A town-only reply belongs to the immediately preceding invitation.
+  if (!previous && messages.at(-2)?.role==="assistant" && messages.at(-2)?.content?.endsWith(townPrompt)
+      && warmIntent.test(messages.at(-3)?.content||"")) prev.constraints.awaitWarmTown=true;
   // An unrelated question leaves the local context exactly as it was.
   const general = (answer: { reply: string; provider: string }) => ({
     reply: answer.reply,
@@ -39,6 +43,7 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   // Timings only, so slow steps can be found without logging visitor text.
   const started = Date.now();
   const { route, delta, state } = await planTurn(question, prev, messages);
+  if(route==="urgent"||route==="general")delete prev.constraints.awaitWarmTown;
   if (route === "urgent")
     return {
       ...general({reply:"I’m sorry things are this hard. If you might hurt yourself now, call 999. If you can, tell someone you trust and ask them to stay with you. You can also call Samaritans free on 116 123.",provider:"fixed"}),
@@ -90,6 +95,8 @@ export async function runChatPipeline(messages: any[], previous: any = null) {
   );
   const all = retrieval.context?.allRecords || retrieval.records;
   const next = delta.requirements?.trustAside ? prev : commitRetrievedState(state, all, visibleIds, retrieval.context);
+  if (warmIntent.test(question) && response.reply.endsWith(townPrompt)) next.constraints.awaitWarmTown=true;
+  else delete next.constraints.awaitWarmTown;
   const remembered=seenIdeas(response.reply,seen);
   if(remembered.length)next.constraints.seenIdeas=remembered;
   return { ...response, state: next };

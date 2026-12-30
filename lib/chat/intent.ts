@@ -1,3 +1,4 @@
+import { visitDelta } from "./visitIdeas.ts";
 import { activityTopic } from "../events/activity-search.js";
 import { christmasWindow, seasonalServiceKind } from "../events/seasonal-services.js";
 import { localActivitiesDelta } from "./localActivities.ts";
@@ -55,6 +56,8 @@ export async function extractIntentAndDelta(
   const q = question.trim().replace(/\bwhare\b/gi,"where"),
     n = norm(q),
     cal = londonCalendar();
+  const visit = visitDelta(q, previous);
+  if (visit) return visit;
   // "Where can we park?" is a parking question. "Thornes Park" is not.
   const asksParking =
     /\bparking\b|\bwhere (?:\w+ ){0,3}park\b|\b(?:place|somewhere) to park\b/i.test(

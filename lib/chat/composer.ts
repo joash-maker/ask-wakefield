@@ -356,7 +356,7 @@ export async function composeResponse<
     // Preserve verified seasonal groupings and the organiser's dates.
     (retrieval.mode === "event-list" && (
       state.includeCategories.some(category => ["carols","christingle","midnight-mass"].includes(category)) ||
-      (state.dateRange?.kind === "seasonal" && retrieval.context?.scopedVenue)
+      retrieval.context?.scopedVenue
     )) ||
     // Dietary, allergy and access answers, and "too late" notices, stay exact.
     state.restrictions.length ||

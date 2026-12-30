@@ -32,6 +32,11 @@ export function applyVenueScope(q:string, delta:TurnDelta, previous:Conversation
     clearSelection:true, reference:true,
     requirements:{...delta.requirements,venueScope:venue.id},
   };
+  if (!venue && previous.constraints.venueScope && delta.topic === "events" &&
+      !/\b(?:there|that (?:place|venue)|at it|same place)\b/i.test(q) &&
+      /\b(?:family (?:day out|outing)|day out with|where can (?:we|i) take|things to do|somewhere to take)\b/i.test(q))
+    return {...delta,newTopic:true,operation:"discover",clearSelection:true,
+      requirements:{...delta.requirements,venueScope:null}};
   if (!venue && previous.constraints.venueScope &&
       (delta.area!=null || /\b(?:whole district|across (?:the )?wakefield|anywhere in wakefield)\b/i.test(q) || explicitEvents && delta.operation==="discover" && !delta.reference))
     return {...delta,operation:"discover",clearSelection:true,requirements:{...delta.requirements,venueScope:null}};

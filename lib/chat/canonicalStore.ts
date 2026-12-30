@@ -1,3 +1,4 @@
+import { officialHepworth, reviewedHepworth } from "../events/reviewed-hepworth.js";
 import { essentialAnswer } from "./essentialServices.ts";
 import {residentAnswer} from "./residents.ts";
 import { identityText } from "./entityIdentity.ts";
@@ -638,12 +639,13 @@ async function events(
   // Recheck a newly requested day against the full venue listings, not the
   // earlier weekly shortlist. Otherwise its cap can hide a second showing.
   const follow =
-    !specificCityDay &&
+    !specificCityDay && !gallery &&
     !carols && !serviceKind && !scopedDiscovery &&
     !(s.family && s.ages.length && !s.weekday) &&
     s.operation !== "discover" &&
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
+  let gallerySnapshot = false;
   let blocked = null;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
@@ -659,8 +661,13 @@ async function events(
     const catalogue = Array.isArray(catalogueResult) ? catalogueResult : catalogueResult?.cards??null;
     if (galleryRead) {
       const result = await galleryRead;
-      const eligible = blocked ? respectCatalogueReview(result.events,blocked) : result.events;
-      raw = mergeCityVenueEvidence(eligible,catalogue || []);
+      // A named gallery query must use the gallery's own current programme.
+      // Never backfill it with third-party titles or stale catalogue entries.
+      const official = result.events.filter(officialHepworth);
+      const snapshot = result.partial && !official.length ? reviewedHepworth(lookupWindow) : [];
+      gallerySnapshot = snapshot.length > 0;
+      const candidates = gallerySnapshot ? snapshot : official;
+      raw = blocked ? respectCatalogueReview(candidates,blocked) : candidates;
       cityCoveragePartial = result.partial;
       if (catalogue !== null) provenance = "weekly-catalogue-v1";
     } else if (carols || serviceKind || venue?.id==="cathedral") {
@@ -827,7 +834,9 @@ async function events(
   raw = (reconcileWeekCards as any)(raw, lookupWindow);
   // Keep what was asked for inside the ten-card limit. Markets are the
   // seasonal draw, so a general look at a day or week keeps them too.
-  const prefer = s.includeCategories.includes("music")
+  const prefer = gallery && !s.family && !scopedDiscovery && !s.includeCategories.length
+    ? (r: any) => r.highlight === true
+    : s.includeCategories.includes("music")
     ? musicEventCard
     : s.family
       ? (r: any) => r.familyVerified || /\b(?:family|children|kids)\b/i.test([r.title, r.description].join(" "))
@@ -836,7 +845,12 @@ async function events(
   raw = await readers.verifyWeeklySessionCards(raw, lookupWindow);
   if (s.family) raw = await readers.verifyWeeklyFamilyCards(raw);
   if (s.freeOnly || s.paidOnly || /price|cost|how much/i.test(s.question))
-    raw = await readers.refreshEventCardsForPriceV16(raw);
+    // The gallery listing already publishes the conditional exhibition price.
+    // Generic detail extraction can confuse collection dates and ticket prices.
+    if (gallery) {
+      const refresh = await readers.refreshEventCardsForPriceV16(raw.filter(c=>c.parser!=="hepworth-listing" || !c.priceRaw));
+      raw = raw.map(c=>refresh.find((r: any)=>r.id===c.id) || c);
+    } else raw = await readers.refreshEventCardsForPriceV16(raw);
   raw = carols ? selectCarolCards(raw, lookupWindow) : selectWeekCards(raw, lookupWindow, new Date(), prefer);
   const records = mergeCanonicalRecords(raw.map((r) => canonicalise(r)));
   let selected = records.filter(
@@ -1022,6 +1036,7 @@ async function events(
         liveMusicToo,
         alsoRunning,
         cityCoveragePartial,
+        gallerySnapshot,
         datedDistrictCards: datedDistrict && cityEnabled,
         familySourceUnavailable: raw.some(c => c.familyCheck === "unavailable"),
         familyVisitIdeas:familyVisitIdeas && !venue,

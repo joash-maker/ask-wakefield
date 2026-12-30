@@ -388,6 +388,7 @@ export function renderResponse(payload: VerifiedPayload) {
       reply+="\n\n[Official venue listings]("+url+")";
       sources.push({title:name+" official listings",url});
       if (state.constraints.venueScope === "hepworth" && state.dateRange) {
+        if (ctx.gallerySnapshot) reply+="\n\nI couldn’t refresh the gallery’s site just now. These exhibitions were checked against its own pages on 30 December 2026.";
         reply+="\n\n"+galleryInfo(state.dateRange.from,state.dateRange.end)+" [Gallery hours, tickets and parking]("+hepworthVisit.url+")";
         sources.push(hepworthVisit);
       }

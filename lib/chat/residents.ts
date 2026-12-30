@@ -443,24 +443,18 @@ export async function residentAnswer(mode: string, s: ConversationState) {
     }
     case "work":
       return answer(
-        "In Pontefract I’d start with " +
-          link("Cromwells", "crom") +
-          " for coffee. Food starts at 8am Monday to Saturday. Ring 01977 702702 first as I couldn’t verify Wi-Fi or a laptop policy.\n\nIf you need Wi-Fi, " +
+        "For coffee with a laptop in Pontefract, " +
           link("The Broken Bridge", "broken") +
-          " on Horsefair is a pub. The operator confirms " +
+          " on Horsefair is a pub with " +
           link("free Wi-Fi", "wifi") +
-          ". Ring 01977 781640 to check whether you can work at a table.\n\n" +
-          (closedOn("Pontefract Library", today)
-            ? "The library is closed over New Year. " +
-              link("Holiday hours", "xmas0")
-            : link("Pontefract Library", "lib2") +
-              " also has free Wi-Fi if you prefer a separate work stop."),
-        [
-          "crom",
-          "broken",
-          "wifi",
-          closedOn("Pontefract Library", today) ? "xmas0" : "lib2",
-        ],
+          " and " +
+          link("coffee on the menu", "bridgeMenu") +
+          ". The operator’s " +
+          link("guidance on laptops", "laptops") +
+          " asks customers to keep noise down. Use headphones. I can’t confirm power sockets or a guaranteed desk.\n\nFor an independent café, " +
+          link("Cromwells", "crom") +
+          " serves food from 8am Monday to Saturday. I couldn’t verify laptop use there. Ring 01977 702702 first.",
+        ["broken", "wifi", "bridgeMenu", "laptops", "crom"],
       );
     case "pram": {
       const day = s.dateRange?.from,

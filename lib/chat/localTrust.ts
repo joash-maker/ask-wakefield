@@ -1,3 +1,5 @@
+import {warmAnswer} from "./warmSpaces.ts";
+import {urls} from "./residentCalendar.ts";
 import { londonCalendar } from "../event-request-policy.js";
 import type { ConversationState } from "./types.ts";
 
@@ -39,18 +41,13 @@ export function trustAnswer(q:string, previous:ConversationState){
     return to(dates+"[Check all Wakefield school term dates]("+terms+"). Check your own school’s calendar too, especially for training days and academy dates.",
       ["School term dates",terms],...(calendarApplies ? [["2026/27 calendar",calendar] as [string,string]] : []));
   }
-  if (/\b(?:warm (?:welcome )?spaces?|warm hubs?|somewhere (?:to keep |to stay )?warm)\b/i.test(q)) {
-    const spaces=councilSite+"money-benefits-and-support/welcome-spaces";
-    const today=londonCalendar().today;
-    const winter=today>="2026-12-01" && today<="2027-03-31";
-    return to("You can get warm, have a hot drink and meet people for free. "+(winter ?
-      "Wakefield district libraries offer warm spaces from 10am to 3pm on days they’re open, until 31 March 2027. " : "")+
-      "[Find your nearest warm space]("+spaces+") and check opening hours before travelling, especially over the holidays.\n\nWhich town or village are you near?",
-      ["Wakefield Council warm spaces",spaces]);
-  }
+  const warm=warmAnswer(q,previous.constraints?.awaitWarmTown===true);
+  if(warm)return warm;
   // Site-specific opening enquiries need the operator's hours.
   if (/\b(tip|recycling centre|hwrc)\b/i.test(q)&&/ossett|south kirkby|glasshoughton|hemsworth|castleford|pontefract|wakefield/i.test(q)&&/open now|open today|open at the moment/i.test(q)) return null;
   const civic = councilGuidance(q);
+  if(civic && /castleford/i.test(q) && /road closures?|roadworks/i.test(q))
+    return to(civic.reply+" Open the [district live map]("+urls.roadMap+"), search for Castleford and select the date of travel. Open each restriction to see its start and end. Roadworks can leave a road open.", ...civic.links as [string,string][],["District live map",urls.roadMap]);
   if (civic) return to(civic.reply, ...civic.links as [string,string][]);
   // Only an explicit destination, not a Leeds–Wakefield journey or a Wakefield
   // event mentioning a team or place outside the district.

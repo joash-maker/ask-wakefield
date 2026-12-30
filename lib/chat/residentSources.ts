@@ -148,7 +148,9 @@ export function fixture(q: string, date: string) {
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 export async function group(toddler: boolean, date: string) {
   const key = toddler ? "tots" : "walk4",
-    $ = load(await page(key));
+    $ = load(
+      toddler ? (await page("month")) || (await page(key)) : await page(key),
+    );
   for (const el of $("details").toArray()) {
     const row = $(el),
       title = clean(row.find(".titleDiv").text()),
@@ -173,7 +175,7 @@ export async function group(toddler: boolean, date: string) {
     const when = dateLabel(iso) + ", " + a + " to " + b;
     if (
       toddler &&
-      /^storytime$/i.test(title) &&
+      /^story\s*time$/i.test(title) &&
       /Location:\s*Featherstone Library/i.test(all) &&
       /Under 5s/i.test(all) &&
       /Free:\s*Yes/i.test(all) &&
@@ -183,7 +185,7 @@ export async function group(toddler: boolean, date: string) {
         link("Featherstone Library Storytime", key) +
           " for under-fives. " +
           when +
-          ". Free, no booking required. " +
+          ". Free, no booking required. Select In next month and Featherstone Library on the council events page. " +
           link("Library details", "lib6"),
         [key, "lib6"],
       );

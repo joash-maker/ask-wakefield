@@ -71,7 +71,7 @@ for (const [mode, continuing] of [
     if (i === 14)
       assert.match(
         r.reply,
-        /Cromwells[\s\S]*couldn’t verify[\s\S]*Broken Bridge[\s\S]*free Wi-Fi/,
+        /Broken Bridge[\s\S]*free Wi-Fi[\s\S]*guidance on laptops[\s\S]*Cromwells/,
       );
     if (i === 15) {
       assert.match(r.reply, /Twisted Tree[\s\S]*Whitwood[\s\S]*for 6/);
@@ -115,8 +115,16 @@ const story = (day) =>
   '<details><div class="titleDiv">Storytime</div><div class="datesDiv">' +
   day +
   '</div><div class="startTimeDiv">10am</div><div class="endTimeDiv">10:30am</div> Under 5s Free: Yes Booking required: No Location: Featherstone Library</details>';
-html = story("31 Dec 2026") + story("7 Jan 2027");
+const oldFetch = globalThis.fetch;
+globalThis.fetch = async (url) => {
+  const period = new URL(url).searchParams.get("defaultDateRange");
+  return new Response(
+    story("31 Dec 2026") +
+      (period === "In next month" ? story("7 Jan 2027") : ""),
+  );
+};
 assert.match((await ask(questions[11])).reply, /7 January 2027/);
+globalThis.fetch = oldFetch;
 now = "2026-12-31T11:00:00Z";
 assert.match((await ask("Pram walk with a cafe tomorrow")).reply, /closed/i);
 now = "2027-01-01T11:00:00Z";

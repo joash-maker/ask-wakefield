@@ -45,7 +45,7 @@ for (const n of [1, 2, 3, 4, 5, 6, 7, 14, 19, 20]) {
   if (n === 14)
     assert.match(
       result.reply,
-      /10am to 3pm.*31 March 2027.*nearest warm space/,
+      /10am to 3pm.*31 March 2027.*nearest warm space/s,
     );
   if (n === 20)
     assert.match(

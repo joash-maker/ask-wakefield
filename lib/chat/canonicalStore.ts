@@ -1,4 +1,4 @@
-import { officialHepworth, reviewedHepworth } from "../events/reviewed-hepworth.js";
+import { officialHepworth, reviewedHepworth, hepworthCatalogueBlocks } from "../events/reviewed-hepworth.js";
 import { essentialAnswer } from "./essentialServices.ts";
 import {residentAnswer} from "./residents.ts";
 import { identityText } from "./entityIdentity.ts";
@@ -646,7 +646,7 @@ async function events(
     s.resultCards.some((c: any) => c.entityType === "event");
   let cityCoveragePartial = false;
   let gallerySnapshot = false;
-  let blocked = null;
+  let blocked: any[] | null = null;
   let raw: any[] = [],
     provenance = follow ? "weekly-followup-v1" : "weekly-cards-v1";
   if (follow)
@@ -665,9 +665,9 @@ async function events(
       // Never backfill it with third-party titles or stale catalogue entries.
       const official = result.events.filter(officialHepworth);
       const snapshot = result.partial && !official.length ? reviewedHepworth(lookupWindow) : [];
-      gallerySnapshot = snapshot.length > 0;
-      const candidates = gallerySnapshot ? snapshot : official;
-      raw = blocked ? respectCatalogueReview(candidates,blocked) : candidates;
+      const candidates = snapshot.length ? snapshot : official;
+      raw = blocked ? candidates.filter(c=>respectCatalogueReview([c],hepworthCatalogueBlocks(c,blocked,lookupWindow)).length) : candidates;
+      gallerySnapshot = raw.some(c=>c.reviewSnapshot===true);
       cityCoveragePartial = result.partial;
       if (catalogue !== null) provenance = "weekly-catalogue-v1";
     } else if (carols || serviceKind || venue?.id==="cathedral") {

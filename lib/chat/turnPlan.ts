@@ -1,3 +1,4 @@
+import { faithDelta } from "./faithServices.ts";
 import { essentialDelta } from "./essentialServices.ts";
 import { namedMenuPlan } from "./namedMenu.ts";
 import { shortBookingRequest } from "./bookingPolicy.ts";
@@ -29,6 +30,8 @@ export async function planTurn(
   // food search. A brief civic question can be an aside in the same chat.
   if (trustAnswer(question.trim(),previous))
     return {route:"local",delta:{question,operation:"clarify",requirements:{trustAside:true}},state:{...previous,question}};
+  const faith=faithDelta(question,previous);
+  if(faith)return {route:"local",delta:faith,state:mergeConversationState(previous,faith)};
   const whatWhere=question.trim().replace(/\bwhare\b/gi,"where");
   if (/^where (?:can|do|should) (?:i|we)(?:\s+etc)?[?!. ]*$/i.test(whatWhere))
     return {route:"local",delta:{question:whatWhere,operation:"clarify",requirements:{trustAside:true,incompleteWhere:true}},state:{...previous,question:whatWhere}};

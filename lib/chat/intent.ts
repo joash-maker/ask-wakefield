@@ -1,3 +1,4 @@
+import { faithDelta } from "./faithServices.ts";
 import { essentialDelta } from "./essentialServices.ts";
 import {residentDelta} from "./residents.ts";
 import { visitDelta } from "./visitIdeas.ts";
@@ -59,6 +60,7 @@ export async function extractIntentAndDelta(
     n = norm(q),
     cal = londonCalendar();
   const essential = essentialDelta(q, previous); if (essential) return essential;
+  const faith = faithDelta(q,previous); if(faith)return faith;
   const resident = residentDelta(q,previous); if(resident)return resident;
   const visit = visitDelta(q, previous);
   if (visit) return visit;

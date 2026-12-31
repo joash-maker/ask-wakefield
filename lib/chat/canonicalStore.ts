@@ -1,3 +1,4 @@
+import { faithAnswer } from "./faithServices.ts";
 import { officialHepworth, reviewedHepworth, hepworthCatalogueBlocks } from "../events/reviewed-hepworth.js";
 import { essentialAnswer } from "./essentialServices.ts";
 import {residentAnswer} from "./residents.ts";
@@ -1900,6 +1901,7 @@ export async function queryAndFilterCanonicalRecords(
   delta: TurnDelta,
   messages: any[],
 ): Promise<Retrieval> {
+  if (typeof delta.requirements?.faithMode === "string") return guidance(faithAnswer(state),"faith-signposts-v1")!;
   if (typeof delta.requirements?.essentialMode === "string") return guidance(essentialAnswer(delta.requirements.essentialMode,state),"essential-services-v1")!;
   if (typeof delta.requirements?.residentMode==="string") return guidance(await residentAnswer(delta.requirements.residentMode,state),"district-resident-v2")!;
   if (delta.requirements?.unverifiedVenueLabel) return guidance({

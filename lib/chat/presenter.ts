@@ -196,7 +196,7 @@ export function renderResponse(payload: VerifiedPayload) {
       "Which dates would you like to plan for? School half-term dates vary. Tell me the dates and the children’s ages so I can check local events.";
   } else if (mode === "guidance" && records[0]) {
     reply = guidanceText(records[0]);
-    question = (retrieval.provenance.startsWith("district-") || retrieval.provenance === "trusted-navigation-v1") ? "" : "Would you like help with the next step?";
+    question = (retrieval.provenance.startsWith("district-") || retrieval.provenance === "trusted-navigation-v1" || retrieval.provenance === "faith-signposts-v1") ? "" : "Would you like help with the next step?";
   } else if (mode === "event-list") {
     reply = state.dateRange
       ? formatWeekCards(
